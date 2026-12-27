@@ -117,7 +117,7 @@ internal class PlayerParticipant(
     private fun handleSquareClick(square: Square) {
         // Once the game is decided the side that just moved still reads as "to move", so without
         // this the winner could pick up a piece on the finished board.
-        if (board.isEndgame) return
+        if (board.isDecided) return
         when (val currentState = state) {
             Idle -> {
                 selectPieceIfMine(square, undoUnconfirmed = false)
@@ -181,6 +181,8 @@ internal class PlayerParticipant(
             moveToState(AbandonedMove)
         }
     }
+
+    override fun abandonMove() = moveToState(Idle)
 
     private fun selectPieceIfMine(square: Square, undoUnconfirmed: Boolean) {
         board.getMinePiece(square) ?: return

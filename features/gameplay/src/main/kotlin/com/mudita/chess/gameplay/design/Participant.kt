@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mudita.chess.gameplay.model.ParticipantUi
@@ -46,6 +48,7 @@ internal fun Participant(
             )
         }
         Row(
+            modifier = if (participant.clock == null) Modifier else Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -57,9 +60,21 @@ internal fun Participant(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
+                modifier = if (participant.clock == null) Modifier else Modifier.weight(1f),
                 text = stringResource(id = participant.nameResId),
-                style = AppTypography900.displaySmall
+                style = AppTypography900.displaySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            if (participant.clock != null) {
+                // Digits of one width, so the rest of the time stands still as a second passes
+                Text(
+                    modifier = Modifier.padding(start = 8.dp),
+                    text = participant.clock,
+                    style = AppTypography900.displaySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1
+                )
+            }
         }
     }
 }

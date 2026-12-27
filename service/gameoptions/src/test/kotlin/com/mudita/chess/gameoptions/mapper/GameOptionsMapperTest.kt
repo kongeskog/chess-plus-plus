@@ -87,4 +87,11 @@ class GameOptionsMapperTest {
             )
         )
     }
+
+    @Test
+    fun `the clock goes to prefs and comes back the same`() {
+        val model = GameOptions.DEFAULT.copy(isClockOn = true, clockMinutes = 15, clockIncrementSeconds = 10)
+
+        assertThat(model.toPrefs().toDomain()).isEqualTo(model)
+    }
 }

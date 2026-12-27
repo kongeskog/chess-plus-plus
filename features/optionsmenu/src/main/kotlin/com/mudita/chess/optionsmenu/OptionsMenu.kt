@@ -35,6 +35,7 @@ import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.NavigationUpClicked
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.PlayButtonClicked
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.PlayerColorSelected
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.SaveGameState
+import com.mudita.chess.optionsmenu.design.ClockOptions
 import com.mudita.chess.optionsmenu.design.DifficultyLevelBar
 import com.mudita.chess.ui.KompaktPreview
 import com.mudita.chess.ui.OnLifecycleEvent
@@ -115,7 +116,9 @@ private fun OptionsMenuScreen(
                 isSwitchedOn = DarkMode.on,
                 onSwitchToggle = { DarkMode.set(context, it) }
             )
-            if (!uiState.isTwoPlayerMode) {
+            if (uiState.isTwoPlayerMode) {
+                ClockOptions(uiState, uiEvent)
+            } else {
                 PlayerColor(
                     isWhiteSelected = uiState.isWhiteSelected,
                     uiEvent = uiEvent
@@ -279,7 +282,7 @@ private fun OptionsMenuScreenPreview() {
 private fun OptionsMenuScreenTwoPlayerPreview() {
     AppTheme {
         OptionsMenuScreen(
-            uiState = OptionsMenuUiState(isTwoPlayerMode = true),
+            uiState = OptionsMenuUiState(isTwoPlayerMode = true, isClockOn = true, clockMinutes = 10, clockIncrementSeconds = 5),
             uiEvent = {}
         )
     }

@@ -1,5 +1,6 @@
 package com.mudita.chess.gameplay.game
 
+import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.Side.BLACK
 import com.github.bhlangonijr.chesslib.Side.WHITE
 import com.mudita.chess.engine.EngineUnavailableException
@@ -90,6 +91,11 @@ internal class Game(
     val drawReason: DrawReason?
         get() = board.drawReason
 
+    /** The game ended because a player's time ran out, not on the board. */
+    @Volatile
+    var isEndedOnTime = false
+        private set
+
     suspend fun loadMoves(moves: List<String>) = withContext(ioDispatcher) {
         board.loadMoves(moves)
         board.endgameStatus?.let { setStatus(it) }
@@ -116,12 +122,46 @@ internal class Game(
     suspend fun undoRoundAndResume(): Boolean =
         if (status in setOf(WHITE_WON, BLACK_WON, DRAW)) {
             withContext(ioDispatcher) { board.undoRound() }
+            isEndedOnTime = false
             gameJob = startGame()
             setStatus(STARTED)
             true
         } else {
             false
         }
+
+    /**
+     * [side] has run out of time after [movesPlayed] moves. The other player wins, unless nothing
+     * but their king is left to win with: that is a draw.
+     *
+     * A move can be confirmed in the very moment the time runs out. Then the move counts, and the
+     * game goes on (or has ended on the board); the clock looks again for the next player.
+     */
+    suspend fun endOnTime(side: Side, movesPlayed: Int) {
+        if (status !in setOf(CREATED, STARTED)) return
+        val wasStarted = status == STARTED
+        stopGame()
+        // Paused or left while the loop was stopping: the clock is looked at again when play goes on
+        if (status !in setOf(CREATED, STARTED)) return
+        val endgameStatus = board.endgameStatus
+        when {
+            endgameStatus != null -> setStatus(endgameStatus)
+            board.moves.size != movesPlayed -> if (wasStarted) gameJob = startGame()
+            else -> {
+                board.endOnTime(side)
+                whiteParticipant.abandonMove()
+                blackParticipant.abandonMove()
+                isEndedOnTime = true
+                setStatus(
+                    when {
+                        board.hasOnlyKing(side.flip()) -> DRAW
+                        side == WHITE -> BLACK_WON
+                        else -> WHITE_WON
+                    }
+                )
+            }
+        }
+    }
 
     suspend fun startIfPaused() {
         if (status == PAUSED) {

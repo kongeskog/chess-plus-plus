@@ -3,6 +3,10 @@ package com.mudita.chess.optionsmenu
 import androidx.lifecycle.viewModelScope
 import com.mudita.chess.gameoptions.mapper.MAX_DIFFICULTY_LEVEL
 import com.mudita.chess.gameoptions.mapper.MIN_DIFFICULTY_LEVEL
+import com.mudita.chess.gameoptions.model.ClockChoices.INCREMENT_SECONDS
+import com.mudita.chess.gameoptions.model.ClockChoices.MINUTES
+import com.mudita.chess.gameoptions.model.ClockChoices.next
+import com.mudita.chess.gameoptions.model.ClockChoices.previous
 import com.mudita.chess.gameoptions.model.DifficultyLevel
 import com.mudita.chess.gameoptions.model.GameOptions
 import com.mudita.chess.gameoptions.usecase.SaveGameOptionsUseCase
@@ -12,6 +16,11 @@ import com.mudita.chess.navigation.NavAction.NavigateUp
 import com.mudita.chess.navigation.NavActionsEmitter
 import com.mudita.chess.navigation.routes.GameplayRoute
 import com.mudita.chess.navigation.routes.OptionsMenuRoute
+import com.mudita.chess.optionsmenu.ClockUiEvent.ClockIncrementMinusClicked
+import com.mudita.chess.optionsmenu.ClockUiEvent.ClockIncrementPlusClicked
+import com.mudita.chess.optionsmenu.ClockUiEvent.ClockMinusClicked
+import com.mudita.chess.optionsmenu.ClockUiEvent.ClockPlusClicked
+import com.mudita.chess.optionsmenu.ClockUiEvent.ClockSwitchToggled
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.DifficultyLevelMinusIconClicked
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.DifficultyLevelPlusIconClicked
 import com.mudita.chess.optionsmenu.OptionsMenuUiEvent.DifficultyLevelStepClicked
@@ -30,7 +39,10 @@ internal data class OptionsMenuUiState(
     val isMoveSuggestionsOn: Boolean = true,
     val isWhiteSelected: Boolean = true,
     val difficultyLevelStep: Int = 1,
-    val difficultyLevelLabel: TextUi? = null
+    val difficultyLevelLabel: TextUi? = null,
+    val isClockOn: Boolean = false,
+    val clockMinutes: Int = 10,
+    val clockIncrementSeconds: Int = 0
 )
 
 internal sealed interface OptionsMenuUiEvent {
@@ -43,6 +55,15 @@ internal sealed interface OptionsMenuUiEvent {
     data class DifficultyLevelStepClicked(val step: Int) : OptionsMenuUiEvent
     data object PlayButtonClicked : OptionsMenuUiEvent
     data object SaveGameState : OptionsMenuUiEvent
+}
+
+/** What the clock's rows on the options screen can ask for. */
+internal sealed interface ClockUiEvent : OptionsMenuUiEvent {
+    data object ClockSwitchToggled : ClockUiEvent
+    data object ClockMinusClicked : ClockUiEvent
+    data object ClockPlusClicked : ClockUiEvent
+    data object ClockIncrementMinusClicked : ClockUiEvent
+    data object ClockIncrementPlusClicked : ClockUiEvent
 }
 
 internal class OptionsMenuViewModel(
@@ -61,6 +82,7 @@ internal class OptionsMenuViewModel(
             is DifficultyLevelMinusIconClicked -> onDifficultyLevelMinusIconClicked()
             is DifficultyLevelPlusIconClicked -> onDifficultyLevelPlusIconClicked()
             is DifficultyLevelStepClicked -> onDifficultyLevelStepClicked(uiEvent)
+            is ClockUiEvent -> updateState { withClock(uiEvent) }
             is PlayButtonClicked -> onNavigateToGame()
             is SaveGameState -> onSaveGameState()
         }
@@ -140,10 +162,21 @@ internal class OptionsMenuViewModel(
                 isMoveSuggestionsOn = state.isMoveSuggestionsOn,
                 isPlayerWhite = state.isWhiteSelected,
                 difficultyLevel = DifficultyLevel(state.difficultyLevelStep),
-                isTwoPlayerMode = state.isTwoPlayerMode
+                isTwoPlayerMode = state.isTwoPlayerMode,
+                isClockOn = state.isClockOn,
+                clockMinutes = state.clockMinutes,
+                clockIncrementSeconds = state.clockIncrementSeconds
             )
         ).onFailure { logcat { "Failed to save game options" } }
     }
+}
+
+private fun OptionsMenuUiState.withClock(event: ClockUiEvent) = when (event) {
+    is ClockSwitchToggled -> copy(isClockOn = !isClockOn)
+    is ClockMinusClicked -> copy(clockMinutes = MINUTES.previous(clockMinutes))
+    is ClockPlusClicked -> copy(clockMinutes = MINUTES.next(clockMinutes))
+    is ClockIncrementMinusClicked -> copy(clockIncrementSeconds = INCREMENT_SECONDS.previous(clockIncrementSeconds))
+    is ClockIncrementPlusClicked -> copy(clockIncrementSeconds = INCREMENT_SECONDS.next(clockIncrementSeconds))
 }
 
 private fun initialState(
@@ -155,5 +188,8 @@ private fun initialState(
         isMoveSuggestionsOn = route.isMoveSuggestionsOn,
         isWhiteSelected = route.isPlayerWhite,
         difficultyLevelStep = route.difficultyLevel,
-        difficultyLevelLabel = mapper.toDifficultyLevelLabel(route.difficultyLevel)
+        difficultyLevelLabel = mapper.toDifficultyLevelLabel(route.difficultyLevel),
+        isClockOn = route.isClockOn,
+        clockMinutes = route.clockMinutes,
+        clockIncrementSeconds = route.clockIncrementSeconds
     )

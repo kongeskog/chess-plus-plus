@@ -83,8 +83,10 @@ import com.mudita.chess.gameplay.model.GameplayDialogUi.PawnPromotionDialogUi
 import com.mudita.chess.gameplay.model.ParticipantUi
 import com.mudita.chess.gameplay.model.SquareUi
 import com.mudita.chess.games.usecase.GetCurrentGameMovesUseCase
+import com.mudita.chess.games.usecase.GetGameClockUseCase
 import com.mudita.chess.games.usecase.RemoveCurrentGameUseCase
 import com.mudita.chess.games.usecase.SaveCurrentGameMovesUseCase
+import com.mudita.chess.games.usecase.SaveGameClockUseCase
 import com.mudita.chess.gamestatistics.model.StatisticsType
 import com.mudita.chess.gamestatistics.model.StatisticsType.DRAW
 import com.mudita.chess.gamestatistics.model.StatisticsType.LOST
@@ -159,6 +161,14 @@ internal class GameplayViewModelTest {
 
     private val addToGameStatisticsUseCase: AddToGameStatisticsUseCase = mockk(relaxed = true)
 
+    private val saveGameClockUseCase: SaveGameClockUseCase = mockk {
+        coEvery { this@mockk.invoke(any()) } returns Result.success(Unit)
+    }
+
+    private val getGameClockUseCase: GetGameClockUseCase = mockk {
+        coEvery { this@mockk.invoke() } returns Result.success(null)
+    }
+
     private val dispatchers: Dispatchers by lazy {
         mockk {
             every { io() } returns UnconfinedTestDispatcher()
@@ -179,6 +189,9 @@ internal class GameplayViewModelTest {
             saveCurrentGameMovesUseCase = saveCurrentGameMovesUseCase,
             removeCurrentGameUseCase = removeCurrentGameUseCase,
             addToGameStatisticsUseCase = addToGameStatisticsUseCase,
+            getGameClockUseCase = getGameClockUseCase,
+            saveGameClockUseCase = saveGameClockUseCase,
+            elapsedTime = { 0 },
             dispatchers = dispatchers,
             gameFactory = testGame.playerVsComputerFactory()
         )
@@ -196,6 +209,9 @@ internal class GameplayViewModelTest {
             saveCurrentGameMovesUseCase = saveCurrentGameMovesUseCase,
             removeCurrentGameUseCase = removeCurrentGameUseCase,
             addToGameStatisticsUseCase = addToGameStatisticsUseCase,
+            getGameClockUseCase = getGameClockUseCase,
+            saveGameClockUseCase = saveGameClockUseCase,
+            elapsedTime = { 0 },
             dispatchers = dispatchers,
             gameFactory = testGame.twoPlayerLocalFactory()
         )
@@ -1276,6 +1292,9 @@ internal class GameplayViewModelTest {
         saveCurrentGameMovesUseCase = saveCurrentGameMovesUseCase,
         removeCurrentGameUseCase = removeCurrentGameUseCase,
         addToGameStatisticsUseCase = addToGameStatisticsUseCase,
+        getGameClockUseCase = getGameClockUseCase,
+        saveGameClockUseCase = saveGameClockUseCase,
+        elapsedTime = { 0 },
         dispatchers = dispatchers,
         gameFactory = factory
     )

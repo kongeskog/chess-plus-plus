@@ -264,4 +264,31 @@ class OptionsMenuViewModelTest {
             )
         }
     }
+
+    @Test
+    fun `the clock switches on, moves through its steps, stops at both ends and is saved`() = runTest {
+        fun press(event: OptionsMenuUiEvent, times: Int) = repeat(times) { tested.handleUiEvent(event) }
+
+        assertThat(tested.state.isClockOn).isFalse()
+        press(ClockUiEvent.ClockSwitchToggled, 1)
+        assertThat(tested.state.isClockOn).isTrue()
+        assertThat(tested.state.clockMinutes).isEqualTo(10)
+        press(ClockUiEvent.ClockPlusClicked, 2)
+        press(ClockUiEvent.ClockIncrementPlusClicked, 5)
+        press(ClockUiEvent.ClockIncrementMinusClicked, 1)
+        assertThat(tested.state.clockMinutes).isEqualTo(20)
+        assertThat(tested.state.clockIncrementSeconds).isEqualTo(5)
+
+        // Switched off, the times stay for the next game that wants them
+        press(ClockUiEvent.ClockSwitchToggled, 1)
+        tested.handleUiEvent(SaveGameState)
+        coVerify {
+            saveGameOptionsUseCase(match { !it.isClockOn && it.clockMinutes == 20 && it.clockIncrementSeconds == 5 })
+        }
+
+        press(ClockUiEvent.ClockMinusClicked, 50)
+        assertThat(tested.state.clockMinutes).isEqualTo(1)
+        press(ClockUiEvent.ClockPlusClicked, 50)
+        assertThat(tested.state.clockMinutes).isEqualTo(120)
+    }
 }

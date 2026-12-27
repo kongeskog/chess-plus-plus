@@ -5,5 +5,7 @@ import androidx.annotation.StringRes
 internal data class ParticipantUi(
     @StringRes val nameResId: Int,
     val isWhite: Boolean,
-    val isSelected: Boolean
+    val isSelected: Boolean,
+    /** The time left, e.g. "9:58", or null in a game without a clock. */
+    val clock: String? = null
 )

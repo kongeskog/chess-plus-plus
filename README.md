@@ -17,6 +17,9 @@ later, Supernote's tablets among them.
   back one move, whoever made it.
 - Move suggestions mark where a piece can go once you pick it up. They can be turned off,
   before a game or during one.
+- A chess clock for two players, if you want one: from 1 minute to 2 hours each, with up to a
+  minute added after every move. White's time starts with the first move, undo gives the time
+  back, and the clock waits while the game is paused or the app is closed.
 - A move is not played until you confirm it, so a slip of the thumb costs nothing.
 - Take moves back, including after the game has ended. A checkmate can be undone and the
   game played on from before it, which is most of what studying a line is.

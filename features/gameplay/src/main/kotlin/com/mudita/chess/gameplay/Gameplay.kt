@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle.Event.ON_START
 import androidx.lifecycle.Lifecycle.Event.ON_STOP
@@ -71,6 +73,12 @@ private fun GameplayInternal(
         uiState = uiState,
         uiEvent = viewModel::handleUiEvent
     )
+    // A clock that runs is being watched: the screen going dark would stop the game mid-thought
+    val view = LocalView.current
+    DisposableEffect(view, uiState.isClockRunning) {
+        view.keepScreenOn = uiState.isClockRunning
+        onDispose { view.keepScreenOn = false }
+    }
     BackHandler { viewModel.handleUiEvent(BackButtonClicked) }
     NavActionsEffect(
         actions = viewModel.navActions,

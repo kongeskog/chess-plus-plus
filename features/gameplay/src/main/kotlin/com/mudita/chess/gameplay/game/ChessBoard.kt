@@ -59,6 +59,7 @@ internal class ChessBoard(
     private var isLastMoveManualConfirmationRequired = false
     private var isPromotionManualConfirmationRequired = false
     private var checkInfo: CheckInfo? = null
+    private var outOfTime: Side? = null
 
     private val _state = MutableStateFlow(
         ChessBoardState(
@@ -93,6 +94,10 @@ internal class ChessBoard(
 
     val isEndgame: Boolean
         get() = lock.withLock { isMate || isDraw }
+
+    /** The game is over: by a rule of the board, or because a player's time ran out. */
+    val isDecided: Boolean
+        get() = lock.withLock { isEndgame || outOfTime != null }
 
     val isMate: Boolean
         get() = lock.withLock { isLastMoveConfirmed && board.isMated }
@@ -194,6 +199,28 @@ internal class ChessBoard(
         )
     }
 
+    /**
+     * Ends the game because [side] has no time left. A move put on the board but not confirmed was
+     * not played in time, so it goes back.
+     */
+    fun endOnTime(side: Side) = lock.withLock {
+        if (!isLastMoveConfirmed) {
+            board.undoMove()
+            isLastMoveConfirmed = true
+            isLastMoveManualConfirmationRequired = false
+        }
+        outOfTime = side
+        isPromotionManualConfirmationRequired = false
+        highlighted = emptySet()
+        checkInfo = evaluateCheckInfo(checkAcknowledgeRequired = false)
+        if (!updating) rebuildState()
+    }
+
+    /** Only the king is left, so there is nothing to give checkmate with. */
+    fun hasOnlyKing(side: Side): Boolean = lock.withLock {
+        board.getBitboard(side) == board.getBitboard(Piece.make(side, KING))
+    }
+
     fun clearCheckAcknowledgeRequired() = lock.withLock {
         checkInfo = checkInfo?.copy(acknowledgeRequired = false)
         if (!updating) rebuildState()
@@ -205,6 +232,7 @@ internal class ChessBoard(
                 logcat { "There is no move to undo" }
                 return
             }
+            outOfTime = null
 
             if (!isLastMoveConfirmed) {
                 undoUnconfirmedMove()

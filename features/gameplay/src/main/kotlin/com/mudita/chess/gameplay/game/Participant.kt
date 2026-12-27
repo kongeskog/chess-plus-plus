@@ -11,4 +11,7 @@ interface Participant {
 
     /** Take back the last move(s) on this participant's turn. Only a human participant can. */
     fun undoMove() = Unit
+
+    /** Forget a move that was begun and not confirmed: the time ran out before it was. */
+    fun abandonMove() = Unit
 }

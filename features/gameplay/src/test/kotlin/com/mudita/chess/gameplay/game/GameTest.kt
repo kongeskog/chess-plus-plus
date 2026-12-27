@@ -279,4 +279,43 @@ internal class GameTest {
 
         assertThat(tested.status).isEqualTo(BLACK_WON)
     }
+
+    @Test
+    fun `running out of time loses, or draws against a lone king`() = runTest {
+        every { board.moves } returns emptyList()
+        every { board.endOnTime(any()) } returns Unit
+        every { board.hasOnlyKing(BLACK) } returnsMany listOf(false, true)
+
+        val lost = Game(board, whiteParticipant, blackParticipant, UnconfinedTestDispatcher())
+        lost.start()
+        lost.endOnTime(WHITE, movesPlayed = 0)
+        val drawn = Game(board, whiteParticipant, blackParticipant, UnconfinedTestDispatcher())
+        drawn.start()
+        drawn.endOnTime(WHITE, movesPlayed = 0)
+
+        assertThat(lost.status).isEqualTo(BLACK_WON)
+        assertThat(lost.isEndedOnTime).isTrue()
+        assertThat(drawn.status).isEqualTo(DRAW)
+    }
+
+    @Test
+    fun `a move confirmed as the time ran out counts and the game goes on`() = runTest {
+        every { board.moves } returns listOf(mockk())
+
+        tested.start()
+        tested.endOnTime(WHITE, movesPlayed = 0)
+
+        assertThat(tested.status).isEqualTo(STARTED)
+        assertThat(tested.isEndedOnTime).isFalse()
+        coVerify(exactly = 2) { whiteParticipant.doMove() }
+    }
+
+    @Test
+    fun `a paused game does not end on time`() = runTest {
+        tested.start()
+        tested.stop()
+        tested.endOnTime(WHITE, movesPlayed = 0)
+
+        assertThat(tested.status).isEqualTo(STOPPED)
+    }
 }

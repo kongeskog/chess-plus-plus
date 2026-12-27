@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library.convention)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -9,8 +10,10 @@ android {
 dependencies {
     implementation(projects.library.coroutines)
     implementation(projects.library.database)
+    implementation(projects.library.preferences)
 
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)

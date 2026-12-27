@@ -1,5 +1,6 @@
 package com.mudita.chess.gameplay.di
 
+import android.os.SystemClock
 import com.mudita.chess.coroutines.di.DispatcherQualifierName.IO
 import com.mudita.chess.gameplay.GameplayMapper
 import com.mudita.chess.gameplay.GameplayRouteProvider
@@ -8,6 +9,7 @@ import com.mudita.chess.gameplay.GameplayViewModel
 import com.mudita.chess.gameplay.game.MoveResultNotifier
 import com.mudita.chess.gameplay.game.ChessBoard
 import com.mudita.chess.gameplay.game.ComputerParticipant
+import com.mudita.chess.gameplay.game.ElapsedTime
 import com.mudita.chess.gameplay.game.Game
 import com.mudita.chess.gameplay.game.GameFactory
 import com.mudita.chess.gameplay.game.PlayerParticipant
@@ -57,6 +59,7 @@ val gameplayModule = module {
         )
     }
     factoryOf(::GameFactory)
+    factory { ElapsedTime(SystemClock::elapsedRealtime) }
 
     factory { GetComputerMoveUseCase(get(), get(named(IO))) }
     viewModelOf(::GameplayViewModel)

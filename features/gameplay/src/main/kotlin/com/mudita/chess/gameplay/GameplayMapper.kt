@@ -10,6 +10,7 @@ import com.github.bhlangonijr.chesslib.Square
 import com.mudita.chess.gameplay.GameplayMapper.DialogsMapping.createCheckInfoDialog
 import com.mudita.chess.gameplay.GameplayMapper.DialogsMapping.createPawnPromotionDialogFor
 import com.mudita.chess.gameplay.GameplayMapper.DialogsMapping.createEndgameFor
+import com.mudita.chess.gameplay.GameplayMapper.DialogsMapping.createEndgameOnTimeFor
 import com.mudita.chess.gameplay.GameplayMapper.PieceMapping.toDomain
 import com.mudita.chess.gameplay.GameplayMapper.PieceMapping.toUi
 import com.mudita.chess.gameplay.GameplayMapper.PieceTypeMapping.toDomain
@@ -114,8 +115,8 @@ internal class GameplayMapper {
             else -> null
         }
 
-    fun toEndgameUi(status: GameStatus, drawReason: DrawReason? = null): EndgameUi? =
-        createEndgameFor(status, drawReason)
+    fun toEndgameUi(status: GameStatus, drawReason: DrawReason? = null, isOnTime: Boolean = false): EndgameUi? =
+        if (isOnTime) createEndgameOnTimeFor(status) else createEndgameFor(status, drawReason)
 
     fun toSquare(positionUi: PositionUi) = positionUi.toDomain()
 
@@ -151,6 +152,13 @@ internal class GameplayMapper {
             WHITE_WON -> EndgameUi(RFrontitude.string.chess_endingscreen_dialog_h1_whitewins)
             BLACK_WON -> EndgameUi(RFrontitude.string.chess_endingscreen_dialog_h1_blackwins)
             DRAW -> EndgameUi(drawResultResId(drawReason))
+            else -> null
+        }
+
+        fun createEndgameOnTimeFor(status: GameStatus): EndgameUi? = when (status) {
+            WHITE_WON -> EndgameUi(RFrontitude.string.chess_endingscreen_time_whitewins)
+            BLACK_WON -> EndgameUi(RFrontitude.string.chess_endingscreen_time_blackwins)
+            DRAW -> EndgameUi(RFrontitude.string.chess_endingscreen_time_draw)
             else -> null
         }
 

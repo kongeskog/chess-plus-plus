@@ -10,7 +10,10 @@ data class OptionsMenuRoute(
     val isMoveSuggestionsOn: Boolean,
     val isPlayerWhite: Boolean,
     val difficultyLevel: Int,
-    val isTwoPlayerMode: Boolean = false
+    val isTwoPlayerMode: Boolean = false,
+    val isClockOn: Boolean = false,
+    val clockMinutes: Int = 10,
+    val clockIncrementSeconds: Int = 0
 ) : Route {
     companion object {
         fun from(savedStateHandle: SavedStateHandle) =

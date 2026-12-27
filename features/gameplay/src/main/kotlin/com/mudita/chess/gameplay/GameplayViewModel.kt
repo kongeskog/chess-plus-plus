@@ -13,7 +13,9 @@ import com.mudita.chess.gameoptions.usecase.GetGameOptionsUseCase
 import com.mudita.chess.gameoptions.usecase.SaveGameOptionsUseCase
 import com.mudita.chess.gameplay.game.ChessBoard.Companion.COMPLETE_ROUND_MOVES_COUNT
 import com.mudita.chess.gameplay.game.ChessBoardState
+import com.mudita.chess.gameplay.game.ElapsedTime
 import com.mudita.chess.gameplay.game.Game
+import com.mudita.chess.gameplay.game.GameClock
 import com.mudita.chess.gameplay.game.GameFactory
 import com.mudita.chess.gameplay.game.GameStatus
 import com.mudita.chess.gameplay.model.GameplayDialogType
@@ -26,9 +28,12 @@ import com.mudita.chess.gameplay.model.GameplayDialogUi.NewGameOverUnreadableDia
 import com.mudita.chess.gameplay.model.GameplayDialogUi.SavedGameUnreadableDialogUi
 import com.mudita.chess.gameplay.model.ParticipantUi
 import com.mudita.chess.gameplay.model.SquareUi
+import com.mudita.chess.games.clock.SavedClock
 import com.mudita.chess.games.usecase.GetCurrentGameMovesUseCase
+import com.mudita.chess.games.usecase.GetGameClockUseCase
 import com.mudita.chess.games.usecase.RemoveCurrentGameUseCase
 import com.mudita.chess.games.usecase.SaveCurrentGameMovesUseCase
+import com.mudita.chess.games.usecase.SaveGameClockUseCase
 import com.mudita.chess.gamestatistics.model.StatisticsType.DRAW
 import com.mudita.chess.gamestatistics.model.StatisticsType.LOST
 import com.mudita.chess.gamestatistics.model.StatisticsType.WON
@@ -47,8 +52,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -74,7 +81,8 @@ internal data class GameplayUiState(
     val isGameMovesButtonVisible: Boolean = false,
     val isUndoMoveButtonVisible: Boolean = false,
     val dialog: GameplayDialogUi? = null,
-    val endgame: EndgameUi? = null
+    val endgame: EndgameUi? = null,
+    val isClockRunning: Boolean = false
 )
 
 internal sealed interface GameplayUiEvent {
@@ -111,6 +119,9 @@ internal class GameplayViewModel(
     private val saveCurrentGameMovesUseCase: SaveCurrentGameMovesUseCase,
     private val removeCurrentGameUseCase: RemoveCurrentGameUseCase,
     private val addToGameStatisticsUseCase: AddToGameStatisticsUseCase,
+    private val getGameClockUseCase: GetGameClockUseCase,
+    private val saveGameClockUseCase: SaveGameClockUseCase,
+    private val elapsedTime: ElapsedTime,
     private val dispatchers: Dispatchers,
     gameFactory: GameFactory
 ) : ViewModel(),
@@ -224,12 +235,14 @@ internal class GameplayViewModel(
                 }
             }
 
+            val clock = if (isTwoPlayerMode) prepareClock(isRestoringGame) else null
             val started = game.start()
             if (isRestoringGame && started) {
                 game.stop()
             }
 
             setupUiUpdates()
+            clock?.let(::setupClockUpdates)
             setupUiClicksCollection()
             collectEvents(game.engineUnavailable.filter { it }) { showEngineUnavailable() }
             setupGameAutoSave(skipInitialState = isRestoringGame)
@@ -270,7 +283,7 @@ internal class GameplayViewModel(
                 checkInfo = boardState.checkInfo
             )
         }
-        val endgame = mapper.toEndgameUi(gameStatus, game.drawReason)
+        val endgame = mapper.toEndgameUi(gameStatus, game.drawReason, isOnTime = game.isEndedOnTime)
         val isCompleteRoundMovesCountReached = boardState.moves.size >= COMPLETE_ROUND_MOVES_COUNT
         val isUndoMovesCountReached = boardState.moves.size >= game.board.movesPerUndo
         // Only relevant in vs-computer mode: true when the computer plays White and has already made
@@ -292,6 +305,66 @@ internal class GameplayViewModel(
             endgame = endgame
         )
     }
+
+    /**
+     * The clock of this game, or null if it is played without one. A new game takes it from the
+     * options; a game taken up again brings its own, and may have been lost on time already.
+     */
+    private suspend fun prepareClock(isRestoringGame: Boolean): GameClock? {
+        val saved = if (isRestoringGame) {
+            getGameClockUseCase()
+                .onFailure { logcat { "Failed to load the clock. ${it.asLog()}" } }
+                .getOrNull()
+        } else {
+            gameOptions.takeIf { it.isClockOn }
+                ?.let { SavedClock.new(minutes = it.clockMinutes, incrementSeconds = it.clockIncrementSeconds) }
+                .also { saveClock(it) }
+        } ?: return null
+
+        val clock = GameClock(saved, elapsedTime::millis)
+        val movesPlayed = game.board.moves.size
+        clock.onMovesPlayed(movesPlayed)
+        clock.outOfTime?.let { game.endOnTime(it, movesPlayed) }
+        showClock(clock, isRunning = false)
+        return clock
+    }
+
+    /**
+     * Keeps the clock in step with the game: it runs only while the game does, passes to the other
+     * player with each move, and ends the game when a player has no time left. It is kept on every
+     * move and every stop, so a game taken up again has the times it was left with.
+     */
+    private fun setupClockUpdates(clock: GameClock) = viewModelScope.launch {
+        combine(
+            game.statuses(),
+            game.board.states().map { it.moves.size }.distinctUntilChanged(),
+            ::Pair
+        ).collectLatest { (status, movesPlayed) ->
+            clock.onMovesPlayed(movesPlayed)
+            val isRunning = status == GameStatus.STARTED && movesPlayed > 0
+            if (isRunning) clock.run() else clock.pause()
+            showClock(clock, isRunning)
+            saveClock(clock.toSaved())
+            while (isRunning && clock.outOfTime == null) {
+                delay(GameClock.millisToNextSecond(clock.remaining(clock.sideToMove)))
+                showClock(clock, isRunning = true)
+            }
+            val outOfTime = clock.outOfTime
+            // On its own, not in here: ending the game changes its status, which would cancel this
+            if (isRunning && outOfTime != null) viewModelScope.launch { game.endOnTime(outOfTime, movesPlayed) }
+        }
+    }
+
+    private fun showClock(clock: GameClock, isRunning: Boolean) = uiState.updateState {
+        copy(
+            topParticipant = topParticipant.copy(clock = GameClock.format(clock.remaining(topSide))),
+            bottomParticipant = bottomParticipant.copy(clock = GameClock.format(clock.remaining(bottomSide))),
+            isClockRunning = isRunning
+        )
+    }
+
+    private suspend fun saveClock(clock: SavedClock?) = saveGameClockUseCase(clock)
+        .onFailure { logcat { "Failed to save the clock. ${it.asLog()}" } }
 
     private fun setupUiClicksCollection() {
         collectGameMovesClicks()
@@ -455,7 +528,10 @@ internal class GameplayViewModel(
             .getOrDefault(GameOptions.DEFAULT)
         gameOptions = gameOptions.copy(
             isMoveSuggestionsOn = options.isMoveSuggestionsOn,
-            difficultyLevel = options.difficultyLevel
+            difficultyLevel = options.difficultyLevel,
+            isClockOn = options.isClockOn,
+            clockMinutes = options.clockMinutes,
+            clockIncrementSeconds = options.clockIncrementSeconds
         )
         game.setup(options)
     }
@@ -514,7 +590,10 @@ internal class GameplayViewModel(
                 isPlayerWhite = gameOptions.isPlayerWhite,
                 isMoveSuggestionsOn = gameOptions.isMoveSuggestionsOn,
                 difficultyLevel = gameOptions.difficultyLevel.value,
-                isTwoPlayerMode = gameOptions.isTwoPlayerMode
+                isTwoPlayerMode = gameOptions.isTwoPlayerMode,
+                isClockOn = gameOptions.isClockOn,
+                clockMinutes = gameOptions.clockMinutes,
+                clockIncrementSeconds = gameOptions.clockIncrementSeconds
             ),
             options = navOptions { popUpTo<MainRoute>() }
         )

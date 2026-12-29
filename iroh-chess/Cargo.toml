@@ -1,0 +1,31 @@
+[package]
+name = "chesspp-iroh"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[lib]
+name = "chesspp_iroh"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow = "1"
+bytes = "1"
+iroh = "1.7"
+iroh-gossip = "0.103"
+jni = "0.21"
+n0-future = "0.3"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "io-util", "time", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["signal"] }
+
+[profile.release]
+lto = "thin"
+opt-level = "z"
+codegen-units = 1
+strip = "symbols"

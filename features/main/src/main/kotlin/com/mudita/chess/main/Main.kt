@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mudita.chess.main.MainUiEvent.PlayButtonClicked
+import com.mudita.chess.main.MainUiEvent.PlayOnlineButtonClicked
 import com.mudita.chess.main.MainUiEvent.StatisticsButtonClicked
 import com.mudita.chess.navigation.AppNavigator
 import com.mudita.chess.navigation.NavActionsEffect
@@ -122,7 +123,7 @@ private fun BoxScope.MainLoaded(uiEvent: (MainUiEvent) -> Unit) {
     Image(
         modifier = Modifier
             .align(Alignment.TopCenter)
-            .padding(top = 105.dp),
+            .padding(top = 56.dp),
         painter = painterResource(id = R.drawable.image_players),
         contentDescription = null
     )
@@ -142,7 +143,14 @@ private fun BoxScope.BottomButtons(uiEvent: (MainUiEvent) -> Unit) {
             size = AppButtonAttributes.Large,
             onClick = { uiEvent(PlayButtonClicked) }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        AppSecondaryButton(
+            modifier = Modifier.fillMaxWidth(),
+            text = stringResource(id = RFrontitude.string.chess_main_button_play_online),
+            attributes = AppButtonAttributes.Large,
+            onClick = { uiEvent(PlayOnlineButtonClicked) }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         AppSecondaryButton(
             modifier = Modifier.fillMaxWidth(),
             text = stringResource(id = RFrontitude.string.common_screentitle_statistics),

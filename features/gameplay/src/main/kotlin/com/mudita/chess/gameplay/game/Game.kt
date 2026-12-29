@@ -193,6 +193,17 @@ internal class Game(
         }
     }
 
+    /** Ends an online game due to resignation, agreed draw, or opponent disconnect. */
+    suspend fun finishOnline(outcome: GameStatus) {
+        if (status in setOf(CREATED, STARTED, PAUSED, STOPPED)) {
+            stopGame()
+            board.finishOnline()
+            whiteParticipant.abandonMove()
+            blackParticipant.abandonMove()
+            setStatus(outcome)
+        }
+    }
+
     fun undoMove() {
         if (status == STARTED) participantToMove?.undoMove()
     }

@@ -1,9 +1,11 @@
 package com.mudita.chess.gameplay
 
+import com.mudita.chess.gameplay.GameplayUiEvent.AcceptDrawButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.AppMinimized
 import com.mudita.chess.gameplay.GameplayUiEvent.BackButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.ConfirmMoveButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.ConfirmPawnPromotionClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.DeclineDrawButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.DialogDismissRequested
 import com.mudita.chess.gameplay.GameplayUiEvent.EndgameMainMenuButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.EndgameNewGameButtonClicked
@@ -12,7 +14,9 @@ import com.mudita.chess.gameplay.GameplayUiEvent.ExitButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.GameMovesButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.MoveSuggestionsSwitchToggled
 import com.mudita.chess.gameplay.GameplayUiEvent.NewGameButtonClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.OfferDrawButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.PauseButtonClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.ResignButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.ResumeButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.SavedGameDiscardClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.SavedGameStartNewClicked
@@ -105,6 +109,18 @@ internal class GameplayUiEvents {
 
     val undoMoveClicks = events
         .filterIsInstance<UndoMoveButtonClicked>()
+
+    val offerDrawClicks = events
+        .filterIsInstance<OfferDrawButtonClicked>()
+
+    val resignClicks = events
+        .filterIsInstance<ResignButtonClicked>()
+
+    val acceptDrawClicks = events
+        .filterIsInstance<AcceptDrawButtonClicked>()
+
+    val declineDrawClicks = events
+        .filterIsInstance<DeclineDrawButtonClicked>()
 
     suspend fun handleUiEvent(uiEvent: GameplayUiEvent) = events.emit(uiEvent)
 }

@@ -30,3 +30,7 @@ aboutlibraries.json
 # Signing key and its properties (never committed; the release build is unsigned without them)
 /signing/*
 !/signing/.gitignore
+
+# Rust build artifacts & optional local Pawn weights clone
+iroh-chess/target/
+iroh-chess/pawn-repo/

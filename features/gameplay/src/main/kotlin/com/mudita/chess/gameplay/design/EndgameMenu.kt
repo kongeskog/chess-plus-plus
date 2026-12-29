@@ -49,7 +49,8 @@ internal fun EndgameMenu(
     onGameMovesButtonClicked: () -> Unit,
     onNewGameButtonClicked: () -> Unit,
     onMainMenuButtonClicked: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    primaryButtonText: String? = null
 ) {
     // Matched to the confirm-move button in BottomMenu, so the strip keeps the same weight when
     // a game ends as it had while the game was being played.
@@ -102,7 +103,7 @@ internal fun EndgameMenu(
             )
             AppPrimaryButton(
                 modifier = Modifier.weight(1f, fill = false),
-                text = stringResource(id = RFrontitude.string.chess_endingscreen_dialog_button_newgame),
+                text = primaryButtonText ?: stringResource(id = RFrontitude.string.chess_endingscreen_dialog_button_newgame),
                 size = buttonAttributes,
                 onClick = onNewGameButtonClicked
             )

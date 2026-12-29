@@ -29,7 +29,12 @@ internal class ChessBoard(
      * player's move and the reply, so the player is to move again. Between two people at one board
      * it is a single move: taking back your opponent's move along with your own is not an undo.
      */
-    val movesPerUndo: Int = COMPLETE_ROUND_MOVES_COUNT
+    val movesPerUndo: Int = COMPLETE_ROUND_MOVES_COUNT,
+    /**
+     * Offline modes pause for a tap on the "Check" dialog; online P2P never blocks the live game
+     * loop or clocks behind a modal, highlighting the king and attacker directly on the board.
+     */
+    val requireCheckAcknowledge: Boolean = true
 ) {
 
     private val squares = squaresFromTopLeftToBottomRight(topParticipantSide)
@@ -60,6 +65,7 @@ internal class ChessBoard(
     private var isPromotionManualConfirmationRequired = false
     private var checkInfo: CheckInfo? = null
     private var outOfTime: Side? = null
+    private var isOnlineFinished = false
 
     private val _state = MutableStateFlow(
         ChessBoardState(
@@ -95,9 +101,9 @@ internal class ChessBoard(
     val isEndgame: Boolean
         get() = lock.withLock { isMate || isDraw }
 
-    /** The game is over: by a rule of the board, or because a player's time ran out. */
+    /** The game is over: by a rule of the board, because a player's time ran out, or by online agreement/resignation. */
     val isDecided: Boolean
-        get() = lock.withLock { isEndgame || outOfTime != null }
+        get() = lock.withLock { isEndgame || outOfTime != null || isOnlineFinished }
 
     val isMate: Boolean
         get() = lock.withLock { isLastMoveConfirmed && board.isMated }
@@ -192,7 +198,7 @@ internal class ChessBoard(
         }
         isLastMoveConfirmed = true
         isLastMoveManualConfirmationRequired = false
-        checkInfo = evaluateCheckInfo(checkAcknowledgeRequired = true)
+        checkInfo = evaluateCheckInfo(checkAcknowledgeRequired = requireCheckAcknowledge)
         if (!updating) rebuildState()
         MoveResult(
             opponentInCheck = checkInfo != null
@@ -210,6 +216,20 @@ internal class ChessBoard(
             isLastMoveManualConfirmationRequired = false
         }
         outOfTime = side
+        isPromotionManualConfirmationRequired = false
+        highlighted = emptySet()
+        checkInfo = evaluateCheckInfo(checkAcknowledgeRequired = false)
+        if (!updating) rebuildState()
+    }
+
+    /** Ends an online game (resignation, agreed draw, or disconnect), locking out further board input. */
+    fun finishOnline() = lock.withLock {
+        if (!isLastMoveConfirmed) {
+            board.undoMove()
+            isLastMoveConfirmed = true
+            isLastMoveManualConfirmationRequired = false
+        }
+        isOnlineFinished = true
         isPromotionManualConfirmationRequired = false
         highlighted = emptySet()
         checkInfo = evaluateCheckInfo(checkAcknowledgeRequired = false)

@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.navOptions
 import com.github.bhlangonijr.chesslib.Side
+import com.github.bhlangonijr.chesslib.Side.BLACK
 import com.github.bhlangonijr.chesslib.Side.WHITE
 import com.mudita.chess.coroutines.Dispatchers
+import com.mudita.chess.frontitude.R as RFrontitude
 import com.mudita.chess.gameoptions.model.DifficultyLevel
 import com.mudita.chess.gameoptions.model.GameOptions
 import com.mudita.chess.gameoptions.usecase.GetGameOptionsUseCase
@@ -25,6 +27,7 @@ import com.mudita.chess.gameplay.model.GameplayDialogUi.EngineUnavailableDialogU
 import com.mudita.chess.gameplay.model.GameplayDialogUi.GameMenuDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.LoadingDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.NewGameOverUnreadableDialogUi
+import com.mudita.chess.gameplay.model.GameplayDialogUi.OnlineDrawOfferDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.SavedGameUnreadableDialogUi
 import com.mudita.chess.gameplay.model.ParticipantUi
 import com.mudita.chess.gameplay.model.SquareUi
@@ -42,9 +45,13 @@ import com.mudita.chess.mvvm.StateHandler
 import com.mudita.chess.navigation.NavAction.NavigateTo
 import com.mudita.chess.navigation.NavActionsEmitter
 import com.mudita.chess.navigation.routes.GameMovesRoute
+import com.mudita.chess.navigation.routes.GameplayRoute
 import com.mudita.chess.navigation.routes.MainRoute
+import com.mudita.chess.navigation.routes.OnlineLobbyRoute
 import com.mudita.chess.navigation.routes.OptionsMenuRoute
 import com.mudita.chess.navigation.routes.RootRoute
+import com.mudita.chess.p2p.OnlineGameEvent
+import com.mudita.chess.p2p.OnlineMatchManager
 import com.mudita.chess.ui.model.PieceUi
 import com.mudita.chess.ui.model.PositionUi
 import kotlinx.coroutines.CancellationException
@@ -73,6 +80,12 @@ import org.jetbrains.annotations.VisibleForTesting
 
 internal typealias BoardUi = List<List<SquareUi>>
 
+internal enum class OnlineRematchState {
+    NONE,
+    OFFERED_BY_ME,
+    OFFERED_BY_OPPONENT
+}
+
 internal data class GameplayUiState(
     val board: BoardUi,
     val topParticipant: ParticipantUi,
@@ -82,7 +95,10 @@ internal data class GameplayUiState(
     val isUndoMoveButtonVisible: Boolean = false,
     val dialog: GameplayDialogUi? = null,
     val endgame: EndgameUi? = null,
-    val isClockRunning: Boolean = false
+    val isClockRunning: Boolean = false,
+    val isOnlineMode: Boolean = false,
+    val isOpponentDisconnected: Boolean = false,
+    val rematchState: OnlineRematchState = OnlineRematchState.NONE
 )
 
 internal sealed interface GameplayUiEvent {
@@ -105,6 +121,10 @@ internal sealed interface GameplayUiEvent {
     data object UndoMoveButtonClicked : GameplayUiEvent
     data object SavedGameDiscardClicked : GameplayUiEvent
     data object SavedGameStartNewClicked : GameplayUiEvent
+    data object OfferDrawButtonClicked : GameplayUiEvent
+    data object ResignButtonClicked : GameplayUiEvent
+    data object AcceptDrawButtonClicked : GameplayUiEvent
+    data object DeclineDrawButtonClicked : GameplayUiEvent
 }
 
 @Suppress("TooManyFunctions", "LongParameterList")
@@ -123,7 +143,8 @@ internal class GameplayViewModel(
     private val saveGameClockUseCase: SaveGameClockUseCase,
     private val elapsedTime: ElapsedTime,
     private val dispatchers: Dispatchers,
-    gameFactory: GameFactory
+    gameFactory: GameFactory,
+    private val onlineMatchManager: OnlineMatchManager? = null
 ) : ViewModel(),
     NavActionsEmitter by NavActionsEmitter() {
 
@@ -131,6 +152,28 @@ internal class GameplayViewModel(
     private val topSide: Side
     private val bottomSide: Side
     private val isTwoPlayerMode: Boolean = args.value.isTwoPlayerMode
+    private val isOnlineMode: Boolean = args.value.isOnlineMode
+    private val onlineOpponentName: String =
+        onlineMatchManager?.activeMatch?.value?.opponentName.orEmpty().ifBlank { "Opponent" }
+
+    @Volatile
+    private var activeClock: GameClock? = null
+    @Volatile
+    private var isOnlineMenuOpen: Boolean = false
+    @Volatile
+    private var isDrawOfferedByMe: Boolean = false
+    @Volatile
+    private var isIncomingDrawOfferVisible: Boolean = false
+    @Volatile
+    private var onlineEndgameOverride: EndgameUi? = null
+    @Volatile
+    private var rematchState: OnlineRematchState = OnlineRematchState.NONE
+    @Volatile
+    private var isOpponentDisconnected: Boolean = false
+    @Volatile
+    private var rematchNavigated: Boolean = false
+    @Volatile
+    private var returningToLobby: Boolean = false
 
     private var gameOptions = GameOptions(
         isPlayerWhite = args.value.isPlayerWhite,
@@ -159,8 +202,42 @@ internal class GameplayViewModel(
         val isNewGame = args.value.isNewGame
         val isPlayerWhite = args.value.isPlayerWhite
         val wasGameStarted = savedStateHandle.wasGameStarted()
-        val isRestoringGame = !isNewGame || wasGameStarted
-        if (isTwoPlayerMode) {
+        val isRestoringGame = !isOnlineMode && (!isNewGame || wasGameStarted)
+        if (isOnlineMode) {
+            val matchSideWhite = onlineMatchManager?.activeMatch?.value?.localSideIsWhite ?: isPlayerWhite
+            bottomSide = if (matchSideWhite) WHITE else BLACK
+            topSide = bottomSide.flip()
+            game = gameFactory.createOnline(
+                localSide = bottomSide,
+                uiEvents = uiEvents,
+                onLocalMoveConfirmed = { seq, lan ->
+                    isDrawOfferedByMe = false
+                    viewModelScope.launch {
+                        val clock = activeClock
+                        clock?.onMovesPlayed(seq)
+                        onlineMatchManager?.sendMove(
+                            seq = seq,
+                            lan = lan,
+                            whiteMs = clock?.remaining(WHITE),
+                            blackMs = clock?.remaining(BLACK)
+                        )
+                    }
+                },
+                onRemoteClockSync = { whiteMs, blackMs ->
+                    viewModelScope.launch {
+                        activeClock?.let { clock ->
+                            clock.onMovesPlayed(game.board.moves.size)
+                            if (topSide == WHITE) {
+                                clock.syncRemaining(whiteMs = whiteMs, blackMs = null)
+                            } else {
+                                clock.syncRemaining(whiteMs = null, blackMs = blackMs)
+                            }
+                            showClock(clock, isRunning = game.status == GameStatus.STARTED && game.board.moves.isNotEmpty())
+                        }
+                    }
+                }
+            )
+        } else if (isTwoPlayerMode) {
             bottomSide = WHITE
             topSide = Side.BLACK
             game = gameFactory.createTwoPlayerLocal(
@@ -194,7 +271,11 @@ internal class GameplayViewModel(
             if (isSavedGameUnreadable) newGameOverUnreadableConfirmed.complete(Unit)
         }
         viewModelScope.launch {
-            joinAll(loadOptionsAndSetupGame(), loadSavedGame())
+            if (isOnlineMode) {
+                loadOptionsAndSetupGame().join()
+            } else {
+                joinAll(loadOptionsAndSetupGame(), loadSavedGame())
+            }
             hideLoadingIfShown()
 
             if (isSavedGameUnreadable && !isRestoringGame) {
@@ -235,7 +316,12 @@ internal class GameplayViewModel(
                 }
             }
 
-            val clock = if (isTwoPlayerMode) prepareClock(isRestoringGame) else null
+            val clock = when {
+                isOnlineMode -> prepareOnlineClock()
+                isTwoPlayerMode -> prepareClock(isRestoringGame)
+                else -> null
+            }
+            activeClock = clock
             val started = game.start()
             if (isRestoringGame && started) {
                 game.stop()
@@ -244,8 +330,12 @@ internal class GameplayViewModel(
             setupUiUpdates()
             clock?.let(::setupClockUpdates)
             setupUiClicksCollection()
-            collectEvents(game.engineUnavailable.filter { it }) { showEngineUnavailable() }
-            setupGameAutoSave(skipInitialState = isRestoringGame)
+            if (isOnlineMode) {
+                setupOnlineEventsCollection()
+            } else {
+                collectEvents(game.engineUnavailable.filter { it }) { showEngineUnavailable() }
+                setupGameAutoSave(skipInitialState = isRestoringGame)
+            }
 
             savedStateHandle.markGameStarted()
             try {
@@ -253,6 +343,12 @@ internal class GameplayViewModel(
             } finally {
                 withContext(NonCancellable) {
                     game.cleanup()
+                    if (isOnlineMode && !rematchNavigated) {
+                        onlineMatchManager?.leaveMatch()
+                        if (!returningToLobby) {
+                            onlineMatchManager?.stopPresence()
+                        }
+                    }
                 }
             }
         }
@@ -271,11 +367,23 @@ internal class GameplayViewModel(
         gameStatus: GameStatus,
         boardState: ChessBoardState
     ) = uiState.updateState {
+        val endgame = onlineEndgameOverride ?: mapper.toEndgameUi(
+            gameStatus,
+            game.drawReason,
+            isOnTime = game.isEndedOnTime
+        )
         // A computer player that cannot run outranks whatever the board would have asked.
-        val dialog = if (game.isEngineUnavailable) {
-            EngineUnavailableDialogUi
-        } else {
-            mapper.toGameplayDialogUi(
+        val dialog = when {
+            game.isEngineUnavailable -> EngineUnavailableDialogUi
+            isOnlineMode && endgame == null && isIncomingDrawOfferVisible ->
+                OnlineDrawOfferDialogUi(onlineOpponentName)
+            isOnlineMode && endgame == null && isOnlineMenuOpen ->
+                GameMenuDialogUi(
+                    isMoveSuggestionsOn = gameOptions.isMoveSuggestionsOn,
+                    isOnlineMode = true,
+                    isDrawOffered = isDrawOfferedByMe
+                )
+            else -> mapper.toGameplayDialogUi(
                 status = gameStatus,
                 sideToMove = boardState.sideToMove,
                 isMoveSuggestionsOn = gameOptions.isMoveSuggestionsOn,
@@ -283,12 +391,11 @@ internal class GameplayViewModel(
                 checkInfo = boardState.checkInfo
             )
         }
-        val endgame = mapper.toEndgameUi(gameStatus, game.drawReason, isOnTime = game.isEndedOnTime)
         val isCompleteRoundMovesCountReached = boardState.moves.size >= COMPLETE_ROUND_MOVES_COUNT
-        val isUndoMovesCountReached = boardState.moves.size >= game.board.movesPerUndo
+        val isUndoMovesCountReached = !isOnlineMode && boardState.moves.size >= game.board.movesPerUndo
         // Only relevant in vs-computer mode: true when the computer plays White and has already made
         // the opening move, so Undo should be offered even before a full round has been completed.
-        val topSideMovedFirst = topParticipant.isWhite && boardState.moves.isNotEmpty()
+        val topSideMovedFirst = !isOnlineMode && topParticipant.isWhite && boardState.moves.isNotEmpty()
         copy(
             board = mapper.toBoardUi(boardState),
             // The frame means "to move", and nobody is to move in a finished game
@@ -302,9 +409,96 @@ internal class GameplayViewModel(
             isGameMovesButtonVisible = isCompleteRoundMovesCountReached,
             isUndoMoveButtonVisible = isUndoMovesCountReached || topSideMovedFirst,
             dialog = dialog,
-            endgame = endgame
+            endgame = endgame,
+            isOnlineMode = isOnlineMode,
+            isOpponentDisconnected = isOpponentDisconnected,
+            rematchState = rematchState
         )
     }
+
+    private fun prepareOnlineClock(): GameClock? {
+        val match = onlineMatchManager?.activeMatch?.value ?: return null
+        if (!match.clockOn) return null
+        val saved = SavedClock.new(minutes = match.clockMinutes, incrementSeconds = match.clockIncrementSec)
+        val clock = GameClock(saved, elapsedTime::millis)
+        showClock(clock, isRunning = false)
+        return clock
+    }
+
+    private fun setupOnlineEventsCollection() {
+        val manager = onlineMatchManager ?: return
+        collectEvents(manager.gameEvents) { event ->
+            when (event) {
+                OnlineGameEvent.DrawOffered -> {
+                    if (onlineEndgameOverride == null && !game.board.isDecided) {
+                        isIncomingDrawOfferVisible = true
+                        refreshCurrentUi()
+                    }
+                }
+
+                OnlineGameEvent.DrawAccepted -> {
+                    isIncomingDrawOfferVisible = false
+                    isDrawOfferedByMe = false
+                    isOnlineMenuOpen = false
+                    onlineEndgameOverride = EndgameUi(RFrontitude.string.chess_online_end_draw_agreement)
+                    game.finishOnline(GameStatus.DRAW)
+                    refreshCurrentUi()
+                }
+
+                OnlineGameEvent.DrawDeclined -> {
+                    isDrawOfferedByMe = false
+                    refreshCurrentUi()
+                }
+
+                OnlineGameEvent.OpponentResigned -> {
+                    isIncomingDrawOfferVisible = false
+                    isOnlineMenuOpen = false
+                    val resId = if (topSide == WHITE) {
+                        RFrontitude.string.chess_online_end_white_resigned
+                    } else {
+                        RFrontitude.string.chess_online_end_black_resigned
+                    }
+                    onlineEndgameOverride = EndgameUi(resId)
+                    game.finishOnline(if (bottomSide == WHITE) GameStatus.WHITE_WON else GameStatus.BLACK_WON)
+                    refreshCurrentUi()
+                }
+
+                OnlineGameEvent.RematchOffered -> {
+                    rematchState = OnlineRematchState.OFFERED_BY_OPPONENT
+                    refreshCurrentUi()
+                }
+
+                is OnlineGameEvent.RematchAccepted -> {
+                    if (!rematchNavigated) {
+                        rematchNavigated = true
+                        navigateToOnlineRematch(event.localSideIsWhite)
+                    }
+                }
+
+                is OnlineGameEvent.Disconnected -> {
+                    isOpponentDisconnected = true
+                    if (onlineEndgameOverride == null && game.status !in setOf(
+                            GameStatus.WHITE_WON,
+                            GameStatus.BLACK_WON,
+                            GameStatus.DRAW
+                        )
+                    ) {
+                        isIncomingDrawOfferVisible = false
+                        isOnlineMenuOpen = false
+                        onlineEndgameOverride = EndgameUi(RFrontitude.string.chess_online_end_opponent_disconnected)
+                        game.finishOnline(GameStatus.RESIGNED)
+                    }
+                    refreshCurrentUi()
+                }
+
+                is OnlineGameEvent.MoveReceived,
+                is OnlineGameEvent.MoveAck,
+                is OnlineGameEvent.SyncState -> Unit
+            }
+        }
+    }
+
+    private fun refreshCurrentUi() = updateUi(game.status, game.board.state)
 
     /**
      * The clock of this game, or null if it is played without one. A new game takes it from the
@@ -363,8 +557,11 @@ internal class GameplayViewModel(
         )
     }
 
-    private suspend fun saveClock(clock: SavedClock?) = saveGameClockUseCase(clock)
-        .onFailure { logcat { "Failed to save the clock. ${it.asLog()}" } }
+    private suspend fun saveClock(clock: SavedClock?) {
+        if (isOnlineMode) return
+        saveGameClockUseCase(clock)
+            .onFailure { logcat { "Failed to save the clock. ${it.asLog()}" } }
+    }
 
     private fun setupUiClicksCollection() {
         collectGameMovesClicks()
@@ -372,26 +569,78 @@ internal class GameplayViewModel(
         collectExitGameClicks()
         collectEndgameClicks()
         collectMoveSuggestionsSwitchToggles()
-        collectEvents(uiEvents.undoMoveClicks) { game.undoMove() }
+        collectEvents(uiEvents.undoMoveClicks) { if (!isOnlineMode) game.undoMove() }
         collectEvents(
             merge(uiEvents.resumeClicks, uiEvents.cancelGameMenuClicks)
-        ) { game.start() }
+        ) {
+            if (isOnlineMode) {
+                isOnlineMenuOpen = false
+                refreshCurrentUi()
+            } else {
+                game.start()
+            }
+        }
         collectEvents(
             merge(uiEvents.pauseClicks, uiEvents.backClicks)
-        ) { game.stop() }
+        ) {
+            if (isOnlineMode) {
+                if (state.endgame != null) {
+                    onlineMatchManager?.leaveMatch()
+                    navigateToMain()
+                } else {
+                    isOnlineMenuOpen = !isOnlineMenuOpen
+                    refreshCurrentUi()
+                }
+            } else {
+                game.stop()
+            }
+        }
+        if (isOnlineMode) {
+            collectEvents(uiEvents.offerDrawClicks) {
+                isOnlineMenuOpen = false
+                isDrawOfferedByMe = true
+                onlineMatchManager?.sendDrawOffer()
+                refreshCurrentUi()
+            }
+            collectEvents(uiEvents.resignClicks) {
+                isOnlineMenuOpen = false
+                isIncomingDrawOfferVisible = false
+                onlineMatchManager?.sendResign()
+                val resId = if (bottomSide == WHITE) {
+                    RFrontitude.string.chess_online_end_white_resigned
+                } else {
+                    RFrontitude.string.chess_online_end_black_resigned
+                }
+                onlineEndgameOverride = EndgameUi(resId)
+                game.finishOnline(if (topSide == WHITE) GameStatus.WHITE_WON else GameStatus.BLACK_WON)
+                refreshCurrentUi()
+            }
+            collectEvents(uiEvents.acceptDrawClicks) {
+                isIncomingDrawOfferVisible = false
+                onlineMatchManager?.sendDrawAccept()
+                onlineEndgameOverride = EndgameUi(RFrontitude.string.chess_online_end_draw_agreement)
+                game.finishOnline(GameStatus.DRAW)
+                refreshCurrentUi()
+            }
+            collectEvents(uiEvents.declineDrawClicks) {
+                isIncomingDrawOfferVisible = false
+                onlineMatchManager?.sendDrawDecline()
+                refreshCurrentUi()
+            }
+        }
     }
 
     private fun setupUiLifecycleCollection() {
         collectEvents(uiEvents.screenStarts) {
-            game.startIfPaused()
+            if (!isOnlineMode) game.startIfPaused()
         }
         collectEvents(uiEvents.appMinimizes) {
-            game.stop()
+            if (!isOnlineMode) game.stop()
         }
     }
 
     private fun collectGameMovesClicks() = collectEvents(uiEvents.gameMovesClicks) {
-        game.pause()
+        if (!isOnlineMode) game.pause()
         val moves = mapper.toMoveArgs(game.board.movesBackup)
         emitNavAction(NavigateTo(GameMovesRoute(moves)))
     }
@@ -420,10 +669,56 @@ internal class GameplayViewModel(
         when (click) {
             // Undo from a finished game. Nothing is written to statistics and the current game is
             // left in place: the game is not over any more, so recording it as a loss would be a lie.
-            GameplayUiEvent.EndgameUndoButtonClicked -> game.undoRoundAndResume()
-            GameplayUiEvent.EndgameNewGameButtonClicked -> if (leaveFinishedGame()) navigateToOptionsMenu()
-            GameplayUiEvent.EndgameMainMenuButtonClicked -> if (leaveFinishedGame()) navigateToMain()
+            GameplayUiEvent.EndgameUndoButtonClicked -> if (!isOnlineMode) game.undoRoundAndResume()
+            GameplayUiEvent.EndgameNewGameButtonClicked -> {
+                if (isOnlineMode) {
+                    handleOnlineRematchClick()
+                } else if (leaveFinishedGame()) {
+                    navigateToOptionsMenu()
+                }
+            }
+            GameplayUiEvent.EndgameMainMenuButtonClicked -> {
+                if (isOnlineMode) {
+                    onlineMatchManager?.leaveMatch()
+                    navigateToMain()
+                } else if (leaveFinishedGame()) {
+                    navigateToMain()
+                }
+            }
             else -> Unit
+        }
+    }
+
+    private suspend fun handleOnlineRematchClick() {
+        val manager = onlineMatchManager ?: return
+        if (isOpponentDisconnected) {
+            returningToLobby = true
+            manager.leaveMatch()
+            emitNavAction(
+                NavigateTo(
+                    route = OnlineLobbyRoute,
+                    options = navOptions { popUpTo<MainRoute>() }
+                )
+            )
+            return
+        }
+        when (rematchState) {
+            OnlineRematchState.NONE -> {
+                if (manager.sendRematchOffer()) {
+                    rematchState = OnlineRematchState.OFFERED_BY_ME
+                    refreshCurrentUi()
+                }
+            }
+
+            OnlineRematchState.OFFERED_BY_OPPONENT -> {
+                val newLocalSideWhite = bottomSide != WHITE
+                if (!rematchNavigated && manager.sendRematchAccept(newLocalSideWhite) != null) {
+                    rematchNavigated = true
+                    navigateToOnlineRematch(newLocalSideWhite)
+                }
+            }
+
+            OnlineRematchState.OFFERED_BY_ME -> Unit
         }
     }
 
@@ -502,8 +797,8 @@ internal class GameplayViewModel(
 
     private suspend fun addGameToStatistics() {
         // Statistics are framed around a single human player vs. the computer ("You played as...",
-        // Won/Lost) and don't map onto two local human players sharing a device, so skip recording.
-        if (isTwoPlayerMode) return
+        // Won/Lost) and don't map onto local two-player or online P2P matches, so skip recording.
+        if (isTwoPlayerMode || isOnlineMode) return
 
         val type = when (game.status) {
             GameStatus.WHITE_WON,
@@ -558,10 +853,10 @@ internal class GameplayViewModel(
     private fun initialUiState(initialBoardState: ChessBoardState, isRestoringGame: Boolean): GameplayUiState {
         val isTopSelected = !isRestoringGame && initialBoardState.sideToMove == topSide
         val isBottomSelected = !isRestoringGame && initialBoardState.sideToMove == bottomSide
-        val topParticipant = if (isTwoPlayerMode) {
-            mapper.toBlackParticipant(isSelected = isTopSelected)
-        } else {
-            mapper.toComputer(topSide, isSelected = isTopSelected)
+        val topParticipant = when {
+            isOnlineMode -> mapper.toRemoteOpponent(topSide, onlineOpponentName, isSelected = isTopSelected)
+            isTwoPlayerMode -> mapper.toBlackParticipant(isSelected = isTopSelected)
+            else -> mapper.toComputer(topSide, isSelected = isTopSelected)
         }
         val bottomParticipant = if (isTwoPlayerMode) {
             mapper.toWhiteParticipant(isSelected = isBottomSelected)
@@ -573,9 +868,24 @@ internal class GameplayViewModel(
             topParticipant = topParticipant,
             bottomParticipant = bottomParticipant,
             isConfirmMoveButtonVisible = initialBoardState.isMoveManualConfirmationRequired,
-            dialog = LoadingDialogUi.takeIf { isRestoringGame }
+            dialog = LoadingDialogUi.takeIf { isRestoringGame },
+            isOnlineMode = isOnlineMode
         )
     }
+
+    private suspend fun navigateToOnlineRematch(localSideIsWhite: Boolean) = emitNavAction(
+        NavigateTo(
+            route = GameplayRoute(
+                isPlayerWhite = localSideIsWhite,
+                isNewGame = true,
+                isTwoPlayerMode = false,
+                isOnlineMode = true
+            ),
+            options = navOptions {
+                popUpTo<MainRoute>()
+            }
+        )
+    )
 
     private suspend fun navigateToMain() = emitNavAction(
         NavigateTo(

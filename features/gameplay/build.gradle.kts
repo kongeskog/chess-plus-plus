@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.library.frontitude)
     implementation(projects.library.mvvm)
     implementation(projects.library.navigation)
+    implementation(projects.library.p2p)
     implementation(projects.library.ui)
 
     implementation(libs.androidx.compose.material3)

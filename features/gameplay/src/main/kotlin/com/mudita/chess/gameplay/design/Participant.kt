@@ -61,7 +61,7 @@ internal fun Participant(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 modifier = if (participant.clock == null) Modifier else Modifier.weight(1f),
-                text = stringResource(id = participant.nameResId),
+                text = participant.customName ?: stringResource(id = participant.nameResId),
                 style = AppTypography900.displaySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -2,7 +2,7 @@
 
 player_side=${2:-white}
 difficulty=${3:-1}
-app_package=com.wanderwildwood.chessplus
+app_package=com.kongeskog.chessplusplus
 
 pgn=$(cat scripts/game.pgn)
 pgn="${pgn//$'\r\n'/\\;}"

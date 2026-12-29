@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle.Event.ON_START
 import androidx.lifecycle.Lifecycle.Event.ON_STOP
@@ -73,10 +74,11 @@ private fun GameplayInternal(
         uiState = uiState,
         uiEvent = viewModel::handleUiEvent
     )
-    // A clock that runs is being watched: the screen going dark would stop the game mid-thought
+    // A clock that runs or an active online match is being watched: keep the screen awake
     val view = LocalView.current
-    DisposableEffect(view, uiState.isClockRunning) {
-        view.keepScreenOn = uiState.isClockRunning
+    val keepAwake = uiState.isClockRunning || (uiState.isOnlineMode && uiState.endgame == null)
+    DisposableEffect(view, keepAwake) {
+        view.keepScreenOn = keepAwake
         onDispose { view.keepScreenOn = false }
     }
     BackHandler { viewModel.handleUiEvent(BackButtonClicked) }
@@ -149,6 +151,15 @@ private fun GameplayScreen(
                 // A finished game replaces the controls rather than covering the board with a
                 // card, so the move that ended it stays visible while you decide what to do.
                 if (endgame != null) {
+                    val primaryText = if (uiState.isOnlineMode && !uiState.isOpponentDisconnected) {
+                        when (uiState.rematchState) {
+                            OnlineRematchState.NONE -> stringResource(RFrontitude.string.chess_online_rematch)
+                            OnlineRematchState.OFFERED_BY_ME -> stringResource(RFrontitude.string.chess_online_rematch_waiting)
+                            OnlineRematchState.OFFERED_BY_OPPONENT -> stringResource(RFrontitude.string.chess_online_rematch_accept)
+                        }
+                    } else {
+                        null
+                    }
                     EndgameMenu(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -158,7 +169,8 @@ private fun GameplayScreen(
                         isGameMovesButtonVisible = uiState.isGameMovesButtonVisible,
                         onGameMovesButtonClicked = { uiEvent(GameMovesButtonClicked) },
                         onNewGameButtonClicked = { uiEvent(EndgameNewGameButtonClicked) },
-                        onMainMenuButtonClicked = { uiEvent(EndgameMainMenuButtonClicked) }
+                        onMainMenuButtonClicked = { uiEvent(EndgameMainMenuButtonClicked) },
+                        primaryButtonText = primaryText
                     )
                 } else {
                     BottomMenu(

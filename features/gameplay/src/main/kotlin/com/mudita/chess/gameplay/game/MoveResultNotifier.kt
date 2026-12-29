@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.first
 
 internal class MoveResultNotifier(
     private val board: ChessBoard,
-    private val uiEvents: GameplayUiEvents
+    private val uiEvents: GameplayUiEvents,
+    private val requireCheckAcknowledge: Boolean = true
 ) {
 
     /**
@@ -13,7 +14,7 @@ internal class MoveResultNotifier(
      * a timer could be gone before it had been read. The next move waits for that press.
      */
     suspend fun maybeNotifyCheck(moveResult: MoveResult) {
-        if (!moveResult.opponentInCheck) return
+        if (!moveResult.opponentInCheck || !requireCheckAcknowledge) return
         try {
             uiEvents.cancelCheckInfoClicks.first()
         } finally {

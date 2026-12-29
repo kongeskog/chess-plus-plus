@@ -32,7 +32,11 @@ fun GameMenuDialog(
     onNewGameClick: () -> Unit,
     onExitClick: () -> Unit,
     onMoveSuggestionsSwitchToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isOnlineMode: Boolean = false,
+    isDrawOffered: Boolean = false,
+    onOfferDrawClick: () -> Unit = {},
+    onResignClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier.fillMaxWidth()
@@ -52,7 +56,11 @@ fun GameMenuDialog(
                 onResumeClick = onResumeClick,
                 onNewGameClick = onNewGameClick,
                 onExitClick = onExitClick,
-                onMoveSuggestionsSwitchToggle = onMoveSuggestionsSwitchToggle
+                onMoveSuggestionsSwitchToggle = onMoveSuggestionsSwitchToggle,
+                isOnlineMode = isOnlineMode,
+                isDrawOffered = isDrawOffered,
+                onOfferDrawClick = onOfferDrawClick,
+                onResignClick = onResignClick
             )
         }
     }
@@ -64,7 +72,11 @@ private fun Content(
     onResumeClick: () -> Unit,
     onNewGameClick: () -> Unit,
     onExitClick: () -> Unit,
-    onMoveSuggestionsSwitchToggle: (Boolean) -> Unit
+    onMoveSuggestionsSwitchToggle: (Boolean) -> Unit,
+    isOnlineMode: Boolean = false,
+    isDrawOffered: Boolean = false,
+    onOfferDrawClick: () -> Unit = {},
+    onResignClick: () -> Unit = {}
 ) {
     Spacer(modifier = Modifier.height(20.dp))
     Title()
@@ -74,7 +86,11 @@ private fun Content(
         onResumeClick = onResumeClick,
         onNewGameClick = onNewGameClick,
         onExitClick = onExitClick,
-        onMoveSuggestionsSwitchToggle = onMoveSuggestionsSwitchToggle
+        onMoveSuggestionsSwitchToggle = onMoveSuggestionsSwitchToggle,
+        isOnlineMode = isOnlineMode,
+        isDrawOffered = isDrawOffered,
+        onOfferDrawClick = onOfferDrawClick,
+        onResignClick = onResignClick
     )
 }
 
@@ -93,7 +109,11 @@ private fun Options(
     onResumeClick: () -> Unit,
     onNewGameClick: () -> Unit,
     onExitClick: () -> Unit,
-    onMoveSuggestionsSwitchToggle: (Boolean) -> Unit
+    onMoveSuggestionsSwitchToggle: (Boolean) -> Unit,
+    isOnlineMode: Boolean = false,
+    isDrawOffered: Boolean = false,
+    onOfferDrawClick: () -> Unit = {},
+    onResignClick: () -> Unit = {}
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,15 +124,33 @@ private fun Options(
         ResumeButton { onResumeClick() }
         // Both of these end the game in progress, so each asks with a second tap.
         Spacer(modifier = Modifier.height(16.dp))
-        ArmedButton(
-            text = stringResource(id = RFrontitude.string.chess_endingscreen_dialog_button_newgame),
-            onClick = onNewGameClick
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        ArmedButton(
-            text = stringResource(id = RFrontitude.string.common_button_exit),
-            onClick = onExitClick
-        )
+        if (isOnlineMode) {
+            ArmedButton(
+                text = stringResource(
+                    id = if (isDrawOffered) {
+                        RFrontitude.string.chess_online_draw_offered
+                    } else {
+                        RFrontitude.string.chess_online_offer_draw
+                    }
+                ),
+                onClick = { if (!isDrawOffered) onOfferDrawClick() }
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ArmedButton(
+                text = stringResource(id = RFrontitude.string.chess_online_resign),
+                onClick = onResignClick
+            )
+        } else {
+            ArmedButton(
+                text = stringResource(id = RFrontitude.string.chess_endingscreen_dialog_button_newgame),
+                onClick = onNewGameClick
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ArmedButton(
+                text = stringResource(id = RFrontitude.string.common_button_exit),
+                onClick = onExitClick
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         SwitchOption(
             modifier = Modifier

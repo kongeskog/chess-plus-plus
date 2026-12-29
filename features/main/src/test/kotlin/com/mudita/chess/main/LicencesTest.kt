@@ -28,7 +28,7 @@ class LicencesTest {
 
     private val data by lazy {
         LicencesData(
-            "Chess+", SOURCE_URL, "GPL-3.0-only", generated,
+            "Chess++", SOURCE_URL, "GPL-3.0-only", generated,
             LICENCE_RAW.map { LicenceText(it.first, it.first, it.second) },
         )
     }
@@ -42,6 +42,7 @@ class LicencesTest {
         "com.squareup.okio:okio",
         "Mudita's Chess (the app this began as)",
         "Fairy-Stockfish 14",
+        "Iroh",
         "Lato typeface",
         "Java library desugaring (desugar_jdk_libs)",
     )
@@ -72,7 +73,7 @@ class LicencesTest {
     fun `the source link is the apps repository on github`() {
         val uri = URI(SOURCE_URL)
         assertThat(uri.host).isEqualTo("github.com")
-        assertThat(uri.path).isEqualTo("/wanderwildwood/MuditaOS-K-Chess-opensource")
+        assertThat(uri.path).isEqualTo("/kongeskog/chess-plus-plus")
     }
 
     @Test

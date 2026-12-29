@@ -13,7 +13,9 @@ import com.mudita.chess.games.di.gamesModule
 import com.mudita.chess.gamestatistics.di.gameStatisticsModule
 import com.mudita.chess.json.di.jsonModule
 import com.mudita.chess.main.di.mainModule
+import com.mudita.chess.online.di.onlineModule
 import com.mudita.chess.optionsmenu.di.optionsMenuModule
+import com.mudita.chess.p2p.di.p2pModule
 import com.mudita.chess.preferences.di.preferencesModule
 import com.mudita.chess.statistics.di.statisticsModule
 import com.mudita.chess.ui.resourceprovider.di.uiModule
@@ -36,6 +38,7 @@ class App : Application() {
                 coroutinesModule,
                 jsonModule,
                 databaseModule,
+                p2pModule,
                 preferencesModule,
                 uiModule,
                 // services
@@ -44,6 +47,7 @@ class App : Application() {
                 gameStatisticsModule,
                 // features
                 mainModule,
+                onlineModule,
                 optionsMenuModule,
                 gameMovesModule,
                 gameplayModule,

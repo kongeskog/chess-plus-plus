@@ -1,0 +1,10 @@
+{
+  "uniqueId": "computer.iroh:iroh",
+  "name": "Iroh",
+  "artifactVersion": "1.7",
+  "description": "Peer-to-peer QUIC networking and gossip library (iroh, iroh-gossip) used for Chess++ online multiplayer and presence.",
+  "developers": [{ "name": "number 0" }],
+  "organization": { "name": "n0", "url": "https://iroh.computer" },
+  "website": "https://github.com/n0-computer/iroh",
+  "licenses": ["Apache-2.0"]
+}

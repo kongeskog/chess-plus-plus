@@ -37,7 +37,8 @@ internal class PlayerParticipant(
     private val board: ChessBoard,
     private val moveResultNotifier: MoveResultNotifier,
     private val uiEvents: GameplayUiEvents,
-    private val mapper: GameplayMapper
+    private val mapper: GameplayMapper,
+    private val onLocalMoveConfirmed: ((seq: Int, lan: String) -> Unit)? = null
 ) : Participant {
 
     private var isMoveSuggestionsOn = false
@@ -88,17 +89,24 @@ internal class PlayerParticipant(
 
         // Decided under the board lock: an undo tap can land between the confirm tap and here, and
         // it takes the move back, so a stale ConfirmedMove must not be confirmed a second time.
+        var confirmedMoveInfo: Pair<Int, String>? = null
         val moveResult = atomically {
             if (state == ConfirmedMove) {
-                board.update {
+                val res = board.update {
                     clearHighlighted()
                     confirmMove()
                 }
+                val moves = board.moves
+                moves.lastOrNull()?.let { last ->
+                    confirmedMoveInfo = moves.size to last.toString()
+                }
+                res
             } else {
                 null
             }
         }
         moveToState(Idle)
+        confirmedMoveInfo?.let { (seq, lan) -> onLocalMoveConfirmed?.invoke(seq, lan) }
         moveResult?.let { moveResultNotifier.maybeNotifyCheck(it) }
     }
 

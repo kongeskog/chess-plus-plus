@@ -7,11 +7,13 @@ import com.mudita.chess.gameoptions.model.GameOptions
 import com.mudita.chess.gameoptions.usecase.GetGameOptionsUseCase
 import com.mudita.chess.games.usecase.HasCurrentGameUseCase
 import com.mudita.chess.main.MainUiEvent.PlayButtonClicked
+import com.mudita.chess.main.MainUiEvent.PlayOnlineButtonClicked
 import com.mudita.chess.main.MainUiEvent.StatisticsButtonClicked
 import com.mudita.chess.mvvm.StateHandler
 import com.mudita.chess.navigation.NavAction.NavigateTo
 import com.mudita.chess.navigation.NavActionsEmitter
 import com.mudita.chess.navigation.routes.GameplayRoute
+import com.mudita.chess.navigation.routes.OnlineLobbyRoute
 import com.mudita.chess.navigation.routes.OptionsMenuRoute
 import com.mudita.chess.navigation.routes.StatisticsRoute
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,6 +39,7 @@ internal data class MainUiState(
 
 internal sealed interface MainUiEvent {
     data object PlayButtonClicked : MainUiEvent
+    data object PlayOnlineButtonClicked : MainUiEvent
     data object StatisticsButtonClicked : MainUiEvent
 }
 
@@ -63,8 +66,13 @@ internal class MainViewModel(
     fun handleUiEvent(uiEvent: MainUiEvent) {
         when (uiEvent) {
             PlayButtonClicked -> onPlayButtonClicked()
+            PlayOnlineButtonClicked -> onPlayOnlineButtonClicked()
             StatisticsButtonClicked -> onStatisticsButtonClicked()
         }
+    }
+
+    private fun onPlayOnlineButtonClicked() = viewModelScope.launch {
+        emitNavAction(NavigateTo(OnlineLobbyRoute))
     }
 
     private fun onPlayButtonClicked() = viewModelScope.launch(dispatchers.io()) {

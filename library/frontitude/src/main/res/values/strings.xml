@@ -48,7 +48,7 @@
     <string name="common_dialog_button_cancel">Cancel</string>
     <string name="common_dialog_button_confirm">Confirm</string>
     <string name="common_label_black">Black</string>
-    <string name="common_label_chess" translatable="false">Chess+</string>
+    <string name="common_label_chess" translatable="false">Chess++</string>
     <string name="common_label_computer">Computer</string>
     <string name="common_label_options">Options</string>
     <string name="common_label_white">White</string>
@@ -63,9 +63,9 @@
     <!-- A button for something that cannot be undone, after its first tap. %1$s is the button's own label, e.g. "New game — tap again" -->
     <string name="chess_common_button_tapagain" tools:ignore="MissingTranslation">%1$s — tap again</string>
 
-    <!-- About, opened by the i at the top right of the first screen. %1$s is the version, e.g. "1.3.10" -->
-    <string name="chess_about_title" translatable="false">Chess+ %1$s</string>
-    <string name="chess_about_what" tools:ignore="MissingTranslation">Mudita\'s own Chess for the Kompakt, with a second player added: two people at one board, passing the phone between moves.</string>
+    <!-- About, opened by the i at the top right of the first screen. %1$s is the version, e.g. "2.0.0" -->
+    <string name="chess_about_title" translatable="false">Chess++ %1$s</string>
+    <string name="chess_about_what" tools:ignore="MissingTranslation">A fork of wander wildwood\'s Chess+ (built on Mudita\'s Chess for the Kompakt) with serverless peer-to-peer online multiplayer powered by Iroh.</string>
     <string name="chess_about_licence" translatable="false">GNU General Public License v3</string>
     <string name="chess_about_engine" translatable="false">Fairy-Stockfish 14 — © the Stockfish developers and Fabian Fichter, same license</string>
     <string name="chess_about_feed_the_llamas" tools:ignore="MissingTranslation">Feed the llamas</string>
@@ -80,12 +80,12 @@
     <string name="chess_cd_harder" tools:ignore="MissingTranslation">Harder</string>
     <string name="chess_cd_level" tools:ignore="MissingTranslation">Level %1$d</string>
     <string name="chess_about_privacy_title" tools:ignore="MissingTranslation">Privacy</string>
-    <string name="chess_about_privacy" tools:ignore="MissingTranslation">Everything you do in this app stays on this phone. It has no internet access, so nothing is sent anywhere, and nothing is collected about you. The game in progress, your options and your statistics are kept in the app\'s own storage and go when you uninstall it. It asks for no permissions. There are no ads, no analytics and no tracking. \"Feed the llamas\" in About opens a donation page (square.link) in your browser, only when you press it. The app sends nothing there; if you give, the payment is handled on that page by Square, not by this app.</string>
+    <string name="chess_about_privacy" tools:ignore="MissingTranslation">Offline games stay completely on this phone. When you start an Online game, Chess++ uses Iroh peer-to-peer networking (end-to-end encrypted QUIC connections) with number 0\'s public discovery and relay servers (dns.iroh.link) to find and connect to your opponent without any central game server or account. Your chosen player name, room code, and game moves are exchanged only with your matched opponent. There are no ads, no analytics, and no tracking.</string>
     <string name="chess_about_terms_title" tools:ignore="MissingTranslation">Terms</string>
     <string name="chess_about_terms" tools:ignore="MissingTranslation">This app is free software under the GNU General Public License, version 3 only. It comes with no warranty: use it at your own risk. A donation through \"Feed the llamas\" is voluntary and unlocks nothing: the app is the same with or without one.</string>
     <string name="chess_about_licences_button" tools:ignore="MissingTranslation">Licenses</string>
     <string name="chess_licences_title" tools:ignore="MissingTranslation">Licenses</string>
-    <string name="chess_licences_app" tools:ignore="MissingTranslation">Chess+ is free software under the GNU General Public License, version 3 only (GPL-3.0-only), copyright wander wildwood for what is written here. The work it is built on keeps its own license and its authors keep their copyright, listed below.</string>
+    <string name="chess_licences_app" tools:ignore="MissingTranslation">Chess++ is free software under the GNU General Public License, version 3 only (GPL-3.0-only). Built on wander wildwood\'s Chess+, Mudita\'s Chess, Fairy-Stockfish 14, and Iroh. Every bundled library keeps its own license and copyright below.</string>
     <string name="chess_licences_source_title" tools:ignore="MissingTranslation">Source code</string>
     <string name="chess_licences_no_text" tools:ignore="MissingTranslation">%s needs no license text here.</string>
     <string name="chess_licences_full_title" tools:ignore="MissingTranslation">Full texts</string>
@@ -136,4 +136,51 @@
     <string name="privacy_rights_title" tools:ignore="MissingTranslation">Your rights</string>
     <string name="privacy_rights" tools:ignore="MissingTranslation">Under the GDPR you can ask to see the data held about you, to have it corrected or deleted, to limit or object to its use, to take a copy with you, to withdraw consent, and to complain to a data protection authority. Since the app keeps what it stores only on your phone, you can do most of this yourself: clear your statistics in the app, clear the app\'s data in Android\'s settings, or uninstall the app.</string>
     <!-- /shared-about -->
+
+    <!-- Chess++ Online P2P multiplayer (Iroh) -->
+    <string name="chess_main_button_play_online" tools:ignore="MissingTranslation">Play Online</string>
+    <string name="chess_online_title" tools:ignore="MissingTranslation">Online P2P</string>
+    <string name="chess_online_player_name_label" tools:ignore="MissingTranslation">Your name</string>
+    <string name="chess_online_player_name_default" tools:ignore="MissingTranslation">Player</string>
+    <string name="chess_online_quick_match" tools:ignore="MissingTranslation">Quick Match</string>
+    <string name="chess_online_quick_match_hint" tools:ignore="MissingTranslation">3+0 Blitz · One shared pool for everyone</string>
+    <string name="chess_online_create_room" tools:ignore="MissingTranslation">Create Private Game</string>
+    <string name="chess_online_join_room" tools:ignore="MissingTranslation">Join with Code</string>
+    <string name="chess_online_color_label" tools:ignore="MissingTranslation">Your color</string>
+    <string name="chess_online_color_random" tools:ignore="MissingTranslation">Random</string>
+    <string name="chess_online_room_code_label" tools:ignore="MissingTranslation">Share this room code</string>
+    <string name="chess_online_copy_code" tools:ignore="MissingTranslation">Copy code</string>
+    <string name="chess_online_code_copied" tools:ignore="MissingTranslation">Copied</string>
+    <string name="chess_online_enter_code_label" tools:ignore="MissingTranslation">Room code or peer ID</string>
+    <string name="chess_online_enter_code_placeholder" tools:ignore="MissingTranslation">ABC-DEF</string>
+    <string name="chess_online_join_button" tools:ignore="MissingTranslation">Join</string>
+    <string name="chess_online_start_room_button" tools:ignore="MissingTranslation">Create Room</string>
+    <string name="chess_online_status_connecting" tools:ignore="MissingTranslation">Connecting to Iroh network…</string>
+    <string name="chess_online_status_searching" tools:ignore="MissingTranslation">Searching for opponent…</string>
+    <string name="chess_online_status_waiting" tools:ignore="MissingTranslation">Waiting for opponent…</string>
+    <string name="chess_online_status_joining" tools:ignore="MissingTranslation">Finding room…</string>
+    <string name="chess_online_status_handshaking" tools:ignore="MissingTranslation">Starting match…</string>
+    <string name="chess_online_status_reconnecting" tools:ignore="MissingTranslation">Reconnecting…</string>
+    <string name="chess_online_error_invalid_code" tools:ignore="MissingTranslation">Enter a 6-character code or full peer ID.</string>
+    <string name="chess_online_error_generic" tools:ignore="MissingTranslation">Connection failed: %1$s</string>
+    <string name="chess_online_error_native_missing" tools:ignore="MissingTranslation">Iroh native library is not bundled in this build.</string>
+    <string name="chess_online_opponent_default" tools:ignore="MissingTranslation">Opponent</string>
+    <string name="chess_online_offer_draw" tools:ignore="MissingTranslation">Offer draw</string>
+    <string name="chess_online_draw_offered" tools:ignore="MissingTranslation">Draw offered</string>
+    <string name="chess_online_resign" tools:ignore="MissingTranslation">Resign</string>
+    <string name="chess_online_draw_offer_title" tools:ignore="MissingTranslation">Draw offered</string>
+    <string name="chess_online_draw_offer_body" tools:ignore="MissingTranslation">%1$s offers a draw.</string>
+    <string name="chess_online_accept" tools:ignore="MissingTranslation">Accept</string>
+    <string name="chess_online_decline" tools:ignore="MissingTranslation">Decline</string>
+    <string name="chess_online_rematch" tools:ignore="MissingTranslation">Rematch</string>
+    <string name="chess_online_rematch_waiting" tools:ignore="MissingTranslation">Waiting…</string>
+    <string name="chess_online_rematch_accept" tools:ignore="MissingTranslation">Accept rematch</string>
+    <string name="chess_online_end_draw_agreement" tools:ignore="MissingTranslation">Draw by agreement</string>
+    <string name="chess_online_end_white_resigned" tools:ignore="MissingTranslation">Black wins by resignation</string>
+    <string name="chess_online_end_black_resigned" tools:ignore="MissingTranslation">White wins by resignation</string>
+    <string name="chess_online_end_opponent_disconnected" tools:ignore="MissingTranslation">Opponent disconnected</string>
+    <string name="chess_online_direct_id_label" tools:ignore="MissingTranslation">Your Peer ID</string>
+    <string name="chess_online_copy_id" tools:ignore="MissingTranslation">Copy Peer ID</string>
+    <string name="chess_online_try_again" tools:ignore="MissingTranslation">Try again</string>
+    <string name="chess_online_waiting_opponent_move" tools:ignore="MissingTranslation">Waiting for %1$s</string>
 </resources>

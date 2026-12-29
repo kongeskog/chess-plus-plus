@@ -78,6 +78,19 @@ internal class GameClock(
         return SavedClock(incrementMillis = incrementMillis, times = times, turns = turns.toList())
     }
 
+    /** Reconciles remaining clock values from the peer's authoritative move timestamp. */
+    fun syncRemaining(whiteMs: Long?, blackMs: Long?) {
+        settle()
+        val updated = times.copy(
+            whiteMillis = whiteMs?.coerceAtLeast(0L) ?: times.whiteMillis,
+            blackMillis = blackMs?.coerceAtLeast(0L) ?: times.blackMillis
+        )
+        times = updated
+        if (turns.isNotEmpty()) {
+            turns[turns.lastIndex] = updated
+        }
+    }
+
     /** Takes what the running clock has used up so far off the player's time. */
     private fun settle() {
         val since = runningSince ?: return

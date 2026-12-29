@@ -1,0 +1,5 @@
+-keep class com.mudita.chess.p2p.IrohNativeBridge { *; }
+-keep class com.mudita.chess.p2p.NativeEventWire { *; }
+-keep class com.mudita.chess.p2p.NativeEventWire$Companion { *; }
+-keep class com.mudita.chess.p2p.WireOutgoing { *; }
+-keep class com.mudita.chess.p2p.WireOutgoing$Companion { *; }

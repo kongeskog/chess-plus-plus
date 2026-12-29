@@ -11,7 +11,7 @@ import com.mudita.chess.ui.generatedLicencesResId
 import com.mudita.chess.ui.readGeneratedComponents
 import com.mudita.chess.frontitude.R as RFrontitude
 
-internal const val SOURCE_URL = "https://github.com/wanderwildwood/MuditaOS-K-Chess-opensource"
+internal const val SOURCE_URL = "https://github.com/kongeskog/chess-plus-plus"
 
 /** Each distinct licence text once: family id and the raw resource. */
 internal val LICENCE_RAW: List<Pair<String, Int>> = listOf(

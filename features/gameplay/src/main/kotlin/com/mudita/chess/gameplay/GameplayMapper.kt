@@ -92,6 +92,14 @@ internal class GameplayMapper {
             isSelected = isSelected
         )
 
+    fun toRemoteOpponent(side: Side, name: String, isSelected: Boolean = false) =
+        ParticipantUi(
+            nameResId = RFrontitude.string.chess_online_opponent_default,
+            isWhite = side == WHITE,
+            isSelected = isSelected,
+            customName = name.takeIf { it.isNotBlank() }
+        )
+
     fun toGameplayDialogUi(
         status: GameStatus,
         sideToMove: Side,

@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
 data class GameplayRoute(
     val isPlayerWhite: Boolean,
     val isNewGame: Boolean = true,
-    val isTwoPlayerMode: Boolean = false
+    val isTwoPlayerMode: Boolean = false,
+    val isOnlineMode: Boolean = false
 ) : Route {
     companion object {
         fun from(savedStateHandle: SavedStateHandle) =

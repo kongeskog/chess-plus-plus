@@ -6,6 +6,7 @@ import com.mudita.chess.gameplay.model.GameplayDialogType.CHECK_INFO
 import com.mudita.chess.gameplay.model.GameplayDialogType.ENGINE_UNAVAILABLE
 import com.mudita.chess.gameplay.model.GameplayDialogType.GAME_MENU
 import com.mudita.chess.gameplay.model.GameplayDialogType.LOADING
+import com.mudita.chess.gameplay.model.GameplayDialogType.ONLINE_DRAW_OFFER
 import com.mudita.chess.gameplay.model.GameplayDialogType.PAWN_PROMOTION
 import com.mudita.chess.gameplay.model.GameplayDialogType.SAVED_GAME_UNREADABLE
 import com.mudita.chess.ui.model.PieceUi
@@ -21,7 +22,8 @@ internal enum class GameplayDialogType {
     PAWN_PROMOTION,
     CHECK_INFO,
     ENGINE_UNAVAILABLE,
-    SAVED_GAME_UNREADABLE
+    SAVED_GAME_UNREADABLE,
+    ONLINE_DRAW_OFFER
 }
 
 internal sealed class GameplayDialogUi(
@@ -31,8 +33,14 @@ internal sealed class GameplayDialogUi(
     data object LoadingDialogUi : GameplayDialogUi(type = LOADING)
 
     data class GameMenuDialogUi(
-        val isMoveSuggestionsOn: Boolean
+        val isMoveSuggestionsOn: Boolean,
+        val isOnlineMode: Boolean = false,
+        val isDrawOffered: Boolean = false
     ) : GameplayDialogUi(type = GAME_MENU, alignment = BOTTOM)
+
+    data class OnlineDrawOfferDialogUi(
+        val opponentName: String
+    ) : GameplayDialogUi(type = ONLINE_DRAW_OFFER)
 
     data class PawnPromotionDialogUi(
         val promotionOptions: Set<PieceUi>

@@ -44,4 +44,25 @@ internal class GameFactory : KoinComponent {
             parameterArrayOf(board, participants.getValue(WHITE), participants.getValue(BLACK), moveResultNotifier)
         }
     }
+
+    fun createOnline(
+        localSide: Side,
+        uiEvents: GameplayUiEvents,
+        onLocalMoveConfirmed: (seq: Int, lan: String) -> Unit,
+        onRemoteClockSync: (whiteMs: Long?, blackMs: Long?) -> Unit
+    ): Game {
+        val remoteSide = localSide.flip()
+        val board = get<ChessBoard> { parametersOf(true, remoteSide, 1, false) }
+        val moveResultNotifier = get<MoveResultNotifier> { parametersOf(board, uiEvents, false) }
+        val local = get<PlayerParticipant> {
+            parametersOf(localSide, board, moveResultNotifier, uiEvents, onLocalMoveConfirmed)
+        }
+        val remote = get<RemoteParticipant> {
+            parametersOf(remoteSide, board, moveResultNotifier, onRemoteClockSync)
+        }
+        val participants = listOf(local, remote).associateBy { it.side }
+        return get<Game> {
+            parameterArrayOf(board, participants.getValue(WHITE), participants.getValue(BLACK), moveResultNotifier)
+        }
+    }
 }

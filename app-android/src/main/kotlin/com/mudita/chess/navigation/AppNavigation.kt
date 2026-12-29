@@ -15,9 +15,11 @@ import com.mudita.chess.main.Main
 import com.mudita.chess.navigation.routes.GameMovesRoute
 import com.mudita.chess.navigation.routes.GameplayRoute
 import com.mudita.chess.navigation.routes.MainRoute
+import com.mudita.chess.navigation.routes.OnlineLobbyRoute
 import com.mudita.chess.navigation.routes.OptionsMenuRoute
 import com.mudita.chess.navigation.routes.RootRoute
 import com.mudita.chess.navigation.routes.StatisticsRoute
+import com.mudita.chess.online.OnlineLobby
 import com.mudita.chess.optionsmenu.OptionsMenu
 import com.mudita.chess.statistics.Statistics
 import kotlin.reflect.KClass
@@ -42,6 +44,9 @@ fun AppNavigation(
         }
         composable<OptionsMenuRoute> {
             OptionsMenu(navigator = navigator)
+        }
+        composable<OnlineLobbyRoute> {
+            OnlineLobby(navigator = navigator)
         }
         composable<GameplayRoute> {
             Gameplay(navigator = navigator)

@@ -13,9 +13,10 @@ import com.mudita.chess.gameplay.game.ElapsedTime
 import com.mudita.chess.gameplay.game.Game
 import com.mudita.chess.gameplay.game.GameFactory
 import com.mudita.chess.gameplay.game.PlayerParticipant
+import com.mudita.chess.gameplay.game.RemoteParticipant
 import com.mudita.chess.gameplay.usecase.GetComputerMoveUseCase
-import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -24,11 +25,19 @@ val gameplayModule = module {
     factoryOf(::GameplayMapper)
     factoryOf(::GameplayUiEvents)
 
-    factoryOf(::ChessBoard)
+    factory { params ->
+        ChessBoard(
+            isPiecesPositionReady = params.get(),
+            topParticipantSide = params.get(),
+            movesPerUndo = params.get(),
+            requireCheckAcknowledge = params.getOrNull() ?: true
+        )
+    }
     factory { params ->
         MoveResultNotifier(
             board = params.get(),
-            uiEvents = params.get()
+            uiEvents = params.get(),
+            requireCheckAcknowledge = params.getOrNull() ?: true
         )
     }
     factory { params ->
@@ -37,7 +46,17 @@ val gameplayModule = module {
             board = params.get(),
             moveResultNotifier = params.get(),
             uiEvents = params.get(),
-            mapper = get()
+            mapper = get(),
+            onLocalMoveConfirmed = params.getOrNull()
+        )
+    }
+    factory { params ->
+        RemoteParticipant(
+            side = params.get(),
+            board = params.get(),
+            moveResultNotifier = params.get(),
+            matchManager = get(),
+            onRemoteClockSync = params.getOrNull() ?: { _, _ -> }
         )
     }
     factory { params ->
@@ -62,5 +81,24 @@ val gameplayModule = module {
     factory { ElapsedTime(SystemClock::elapsedRealtime) }
 
     factory { GetComputerMoveUseCase(get(), get(named(IO))) }
-    viewModelOf(::GameplayViewModel)
+    viewModel {
+        GameplayViewModel(
+            args = get(),
+            savedStateHandle = get(),
+            mapper = get(),
+            uiEvents = get(),
+            getGameOptionsUseCase = get(),
+            saveGameOptionsUseCase = get(),
+            getCurrentGameMovesUseCase = get(),
+            saveCurrentGameMovesUseCase = get(),
+            removeCurrentGameUseCase = get(),
+            addToGameStatisticsUseCase = get(),
+            getGameClockUseCase = get(),
+            saveGameClockUseCase = get(),
+            elapsedTime = get(),
+            dispatchers = get(),
+            gameFactory = get(),
+            onlineMatchManager = get()
+        )
+    }
 }

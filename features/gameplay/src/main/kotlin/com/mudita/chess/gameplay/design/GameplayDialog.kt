@@ -4,12 +4,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.mudita.chess.frontitude.R as RFrontitude
 import com.mudita.chess.gameplay.GameplayUiEvent
+import com.mudita.chess.gameplay.GameplayUiEvent.AcceptDrawButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.ConfirmPawnPromotionClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.DeclineDrawButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.DialogDismissRequested
 import com.mudita.chess.gameplay.GameplayUiEvent.ExitButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.MoveSuggestionsSwitchToggled
 import com.mudita.chess.gameplay.GameplayUiEvent.NewGameButtonClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.OfferDrawButtonClicked
+import com.mudita.chess.gameplay.GameplayUiEvent.ResignButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.ResumeButtonClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.SavedGameDiscardClicked
 import com.mudita.chess.gameplay.GameplayUiEvent.SavedGameStartNewClicked
@@ -21,11 +30,13 @@ import com.mudita.chess.gameplay.model.GameplayDialogUi.EngineUnavailableDialogU
 import com.mudita.chess.gameplay.model.GameplayDialogUi.GameMenuDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.LoadingDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.NewGameOverUnreadableDialogUi
+import com.mudita.chess.gameplay.model.GameplayDialogUi.OnlineDrawOfferDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.PawnPromotionDialogUi
 import com.mudita.chess.gameplay.model.GameplayDialogUi.SavedGameUnreadableDialogUi
 import com.mudita.chess.ui.KompaktPreview
 import com.mudita.chess.ui.R
 import com.mudita.chess.ui.compontent.DialogHost
+import com.mudita.chess.ui.design.AppConfirmCard
 import com.mudita.chess.ui.model.PieceTypeUi.BISHOP
 import com.mudita.chess.ui.model.PieceTypeUi.KNIGHT
 import com.mudita.chess.ui.model.PieceTypeUi.QUEEN
@@ -54,7 +65,22 @@ internal fun GameplayDialog(
                 onResumeClick = { uiEvent(ResumeButtonClicked) },
                 onNewGameClick = { uiEvent(NewGameButtonClicked) },
                 onExitClick = { uiEvent(ExitButtonClicked) },
-                onMoveSuggestionsSwitchToggle = { uiEvent(MoveSuggestionsSwitchToggled(on = it)) }
+                onMoveSuggestionsSwitchToggle = { uiEvent(MoveSuggestionsSwitchToggled(on = it)) },
+                isOnlineMode = dialog.isOnlineMode,
+                isDrawOffered = dialog.isDrawOffered,
+                onOfferDrawClick = { uiEvent(OfferDrawButtonClicked) },
+                onResignClick = { uiEvent(ResignButtonClicked) }
+            )
+
+            is OnlineDrawOfferDialogUi -> AppConfirmCard(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                title = stringResource(RFrontitude.string.chess_online_draw_offer_title),
+                description = stringResource(RFrontitude.string.chess_online_draw_offer_body, dialog.opponentName),
+                confirmText = stringResource(RFrontitude.string.chess_online_accept),
+                cancelText = stringResource(RFrontitude.string.chess_online_decline),
+                textAlignment = TextAlign.Center,
+                onConfirm = { uiEvent(AcceptDrawButtonClicked) },
+                onCancel = { uiEvent(DeclineDrawButtonClicked) }
             )
 
             is PawnPromotionDialogUi -> PawnPromotionDialog(

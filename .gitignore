@@ -33,4 +33,5 @@ aboutlibraries.json
 
 # Rust build artifacts & optional local Pawn weights clone
 iroh-chess/target/
+iroh-chess/pawn-bot/target/
 iroh-chess/pawn-repo/

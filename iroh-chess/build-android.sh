@@ -28,6 +28,12 @@ if [ ! -x "$CLANG" ]; then
 fi
 
 cd "$SCRIPT_DIR"
+if [ -z "${ATLIFY_RELAY_TOKEN+x}" ] && [ -f "$REPO_ROOT/.env.local" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$REPO_ROOT/.env.local"
+  set +a
+fi
 CC_aarch64_linux_android="$CLANG" \
 AR_aarch64_linux_android="$NDK_BIN/llvm-ar" \
 CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CLANG" \

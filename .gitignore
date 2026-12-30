@@ -35,3 +35,4 @@ aboutlibraries.json
 iroh-chess/target/
 iroh-chess/pawn-bot/target/
 iroh-chess/pawn-repo/
+.env.local

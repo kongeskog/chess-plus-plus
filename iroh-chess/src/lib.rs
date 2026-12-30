@@ -5,7 +5,7 @@ pub mod session;
 use crate::protocol::{generate_room_code, WireMessage};
 use crate::session::ChessP2pManager;
 use anyhow::Result;
-use iroh::{RelayMap, RelayMode, RelayUrl};
+use iroh::{RelayConfig, RelayMap, RelayMode, RelayUrl};
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
@@ -20,23 +20,51 @@ pub const ATLIFY_RELAY_URLS: &[&str] = &[
     "https://relay-eu-central.atlify.com",
 ];
 
-/// Returns a `RelayMode::Custom` using the Atlify relay cluster (or `ATLIFY_RELAYS` if set).
+fn build_atlify_relay_mode(custom_urls: Option<Vec<RelayUrl>>, token: Option<&str>) -> RelayMode {
+    let urls: Vec<RelayUrl> = match (custom_urls, token) {
+        (Some(u), _) if !u.is_empty() => u,
+        (_, Some(_)) => ATLIFY_RELAY_URLS
+            .iter()
+            .map(|u| u.parse::<RelayUrl>().expect("valid built-in Atlify relay URL"))
+            .collect(),
+        _ => return RelayMode::Default,
+    };
+
+    let configs = urls.into_iter().map(|url| {
+        let cfg = RelayConfig::new(url, None);
+        match token {
+            Some(t) => cfg.with_auth_token(t),
+            None => cfg,
+        }
+    });
+    RelayMode::Custom(RelayMap::from_iter(configs))
+}
+
+/// Returns a `RelayMode::Custom` using the Atlify relay cluster when `ATLIFY_RELAY_TOKEN`
+/// is present (at runtime or compile time) or `ATLIFY_RELAYS` is explicitly set.
+/// Source builds without a relay token fall back cleanly to `RelayMode::Default`.
 pub fn atlify_relay_mode() -> RelayMode {
-    let urls: Vec<RelayUrl> = std::env::var("ATLIFY_RELAYS")
+    let token = std::env::var("ATLIFY_RELAY_TOKEN")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            option_env!("ATLIFY_RELAY_TOKEN")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        });
+
+    let custom_urls = std::env::var("ATLIFY_RELAYS")
         .ok()
         .map(|raw| {
             raw.split(',')
                 .filter_map(|s| s.trim().parse::<RelayUrl>().ok())
                 .collect::<Vec<_>>()
         })
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| {
-            ATLIFY_RELAY_URLS
-                .iter()
-                .map(|u| u.parse::<RelayUrl>().expect("valid built-in Atlify relay URL"))
-                .collect()
-        });
-    RelayMode::Custom(RelayMap::from_iter(urls))
+        .filter(|v| !v.is_empty());
+
+    build_atlify_relay_mode(custom_urls, token.as_deref())
 }
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -478,9 +506,11 @@ mod tests {
     }
 
     #[test]
-    fn atlify_relay_mode_uses_both_regions() {
-        let iroh::RelayMode::Custom(map) = crate::atlify_relay_mode() else {
-            panic!("expected RelayMode::Custom");
+    fn atlify_relay_mode_uses_both_regions_with_token_and_falls_back_without() {
+        let iroh::RelayMode::Custom(map) =
+            crate::build_atlify_relay_mode(None, Some("test-token"))
+        else {
+            panic!("expected RelayMode::Custom when token is set");
         };
         let urls: Vec<String> = map
             .urls::<Vec<_>>()
@@ -489,5 +519,9 @@ mod tests {
             .collect();
         assert!(urls.iter().any(|u| u.contains("relay-us-west.atlify.com")));
         assert!(urls.iter().any(|u| u.contains("relay-eu-central.atlify.com")));
+        assert!(matches!(
+            crate::build_atlify_relay_mode(None, None),
+            iroh::RelayMode::Default
+        ));
     }
 }

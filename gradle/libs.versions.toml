@@ -3,9 +3,9 @@ aboutlibraries = "15.3.0"
 android-compileSdk = "36"
 android-minSdk = "30"
 android-targetSdk = "31"
-app-version-versionName = "2.0.1"
+app-version-versionName = "2.0.2"
 # Raise by one with every release. It used to come from the CI run number, which is gone.
-app-version-versionCode = "42"
+app-version-versionCode = "43"
 app-version-appId = "com.kongeskog.chessplusplus"
 # Android/Kotlin
 android-gradle-plugin = "8.13.1"

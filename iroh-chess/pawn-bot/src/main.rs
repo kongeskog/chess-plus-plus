@@ -1,7 +1,7 @@
 //! Pure-Rust 24/7 Chess++ Pawn 0.94M standby pool daemon.
 //!
 //! Zero Python, zero NumPy, zero child processes, zero IPC sockets:
-//! - Loads `pawn-core` (`TractDirectRunner`) once into RAM and shares it across all
+//! - Loads `pawn-core` (`TractRunner`) once into RAM and shares it across all
 //!   concurrent games via `tokio::task::spawn_blocking`.
 //! - Keeps strictly ONE standby Quick Match slot searching at any moment (zero
 //!   bot-vs-bot matches) while anchoring the serverless `iroh-gossip` presence mesh.
@@ -20,7 +20,7 @@ use anyhow::{Context, Result};
 use chesspp_iroh::protocol::{NativeEvent, WireMessage};
 use chesspp_iroh::session::ChessP2pManager;
 use pawn_core::{
-    Engine, ExportOptions, GameState, PawnWeights, TractDirectRunner, export_onnx, move_to_uci,
+    Engine, ExportOptions, GameState, PawnWeights, TractRunner, export_onnx, move_to_uci,
     set_intra_threads,
 };
 use shakmaty::Position;
@@ -160,7 +160,7 @@ impl Drop for TempDirGuard {
 
 struct SharedState {
     cfg: Config,
-    engine: Mutex<Engine<TractDirectRunner>>,
+    engine: Mutex<Engine<TractRunner>>,
     active_games: AtomicUsize,
     standby_running: AtomicBool,
     fast_failures: AtomicUsize,
@@ -209,7 +209,7 @@ fn cleanup_stale_temp_dirs() {
     }
 }
 
-fn load_engine(weights_prefix: &Path, threads: usize) -> Result<Engine<TractDirectRunner>> {
+fn load_engine(weights_prefix: &Path, threads: usize) -> Result<Engine<TractRunner>> {
     set_intra_threads(threads);
     let json_path = format!("{}.json", weights_prefix.display());
     let st_path = format!("{}.safetensors", weights_prefix.display());
@@ -221,7 +221,7 @@ fn load_engine(weights_prefix: &Path, threads: usize) -> Result<Engine<TractDire
 
     let opts = ExportOptions::default();
     let onnx_bytes = export_onnx(&weights, opts);
-    let runner = TractDirectRunner::from_onnx_bytes(&onnx_bytes, opts.batch_size, opts.value_sigmoid)
+    let runner = TractRunner::from_onnx_bytes(&onnx_bytes, opts.batch_size, opts.value_sigmoid)
         .map_err(|e| anyhow::anyhow!("failed to initialize tract-onnx runner: {e}"))?;
     Ok(Engine::new(runner, 1))
 }

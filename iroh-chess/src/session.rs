@@ -291,6 +291,7 @@ impl ChessP2pManager {
             });
 
             let ep = match Endpoint::builder(presets::N0)
+                .relay_mode(crate::atlify_relay_mode())
                 .secret_key(room_sk)
                 .alpns(vec![ALPN.to_vec()])
                 .bind()
@@ -384,6 +385,7 @@ impl ChessP2pManager {
             });
 
             let ep = match Endpoint::builder(presets::N0)
+                .relay_mode(crate::atlify_relay_mode())
                 .secret_key(persistent_sk)
                 .alpns(vec![ALPN.to_vec()])
                 .bind()
@@ -505,6 +507,7 @@ impl ChessP2pManager {
             });
 
             let client_ep = match Endpoint::builder(presets::N0)
+                .relay_mode(crate::atlify_relay_mode())
                 .secret_key(persistent_sk)
                 .alpns(vec![ALPN.to_vec()])
                 .bind()
@@ -658,6 +661,7 @@ impl ChessP2pManager {
 async fn bind_quickmatch_host(bucket: u64, slot: u32) -> Result<Endpoint> {
     let sk = derive_quickmatch_secret_key(bucket, slot);
     let ep = Endpoint::builder(presets::N0)
+        .relay_mode(crate::atlify_relay_mode())
         .secret_key(sk)
         .alpns(vec![ALPN.to_vec()])
         .bind()

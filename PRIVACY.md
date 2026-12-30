@@ -11,7 +11,7 @@ When playing against the computer (Fairy-Stockfish 14) or 2-player local mode, C
 When you open **Play Online** and start Quick Match, Create Private Game, or Join with Code:
 
 - Chess++ uses [Iroh](https://iroh.computer/) end-to-end encrypted QUIC peer-to-peer connections.
-- Iroh uses number 0's public discovery and relay servers (`dns.iroh.link` / `presets::N0`) to resolve endpoint public keys and assist with NAT traversal or encrypted relay fallback. Relays cannot read game messages or player names; traffic is end-to-end encrypted with TLS 1.3 between the two players' endpoints.
+- Iroh uses number 0's public discovery (`dns.iroh.link`) to resolve endpoint public keys and Atlify-hosted relay servers (`relay-us-west.atlify.com`, `relay-eu-central.atlify.com`) to assist with NAT traversal or encrypted relay fallback. Relays cannot read game messages or player names; traffic is end-to-end encrypted with TLS 1.3 between the two players' endpoints.
 - Your chosen display name, room code, chess moves, draw/resign/rematch signals, and clock values are exchanged only with the opponent you match with.
 - A persistent Ed25519 keypair (`iroh_node.key`) is generated locally and stored only in the app's private files directory. Uninstalling the app or clearing app data deletes it permanently.
 

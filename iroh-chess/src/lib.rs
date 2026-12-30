@@ -5,12 +5,39 @@ pub mod session;
 use crate::protocol::{generate_room_code, WireMessage};
 use crate::session::ChessP2pManager;
 use anyhow::Result;
+use iroh::{RelayMap, RelayMode, RelayUrl};
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
 use std::sync::OnceLock;
 use std::time::Duration;
 use tokio::runtime::Runtime;
+
+/// Default Atlify-hosted Iroh relay servers (US West + EU Central).
+/// Override with `ATLIFY_RELAYS` (comma-separated HTTPS relay URLs) for testing or custom relays.
+pub const ATLIFY_RELAY_URLS: &[&str] = &[
+    "https://relay-us-west.atlify.com",
+    "https://relay-eu-central.atlify.com",
+];
+
+/// Returns a `RelayMode::Custom` using the Atlify relay cluster (or `ATLIFY_RELAYS` if set).
+pub fn atlify_relay_mode() -> RelayMode {
+    let urls: Vec<RelayUrl> = std::env::var("ATLIFY_RELAYS")
+        .ok()
+        .map(|raw| {
+            raw.split(',')
+                .filter_map(|s| s.trim().parse::<RelayUrl>().ok())
+                .collect::<Vec<_>>()
+        })
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| {
+            ATLIFY_RELAY_URLS
+                .iter()
+                .map(|u| u.parse::<RelayUrl>().expect("valid built-in Atlify relay URL"))
+                .collect()
+        });
+    RelayMode::Custom(RelayMap::from_iter(urls))
+}
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 static MANAGER: OnceLock<ChessP2pManager> = OnceLock::new();
@@ -448,5 +475,19 @@ mod tests {
         let (seen1, seen2) = crate::presence::test_two_node_presence().await.unwrap();
         assert_eq!(seen1, 2);
         assert_eq!(seen2, 2);
+    }
+
+    #[test]
+    fn atlify_relay_mode_uses_both_regions() {
+        let iroh::RelayMode::Custom(map) = crate::atlify_relay_mode() else {
+            panic!("expected RelayMode::Custom");
+        };
+        let urls: Vec<String> = map
+            .urls::<Vec<_>>()
+            .into_iter()
+            .map(|u| u.to_string())
+            .collect();
+        assert!(urls.iter().any(|u| u.contains("relay-us-west.atlify.com")));
+        assert!(urls.iter().any(|u| u.contains("relay-eu-central.atlify.com")));
     }
 }

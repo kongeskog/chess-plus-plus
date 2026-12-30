@@ -34,7 +34,7 @@ Grab the latest signed `arm64-v8a` APK from **[GitHub Releases](https://github.c
 
 ## Architecture
 
-- **`iroh-chess/`**: Rust native P2P engine (`libchesspp_iroh.so`, `iroh = "1.7"`, `iroh-gossip = "0.103"`) implementing end-to-end encrypted QUIC connections (`ALPN: chesspp/p2p/1`), Pkarr/DNS discovery (`presets::N0`), automatic relay fallback and UDP hole punching, deterministic room-code key derivation, serverless Quick Match slot probing/hosting, gossip-based online presence, and length-prefixed JSON wire framing over JNI.
+- **`iroh-chess/`**: Rust native P2P engine (`libchesspp_iroh.so`, `iroh = "1.7"`, `iroh-gossip = "0.103"`) implementing end-to-end encrypted QUIC connections (`ALPN: chesspp/p2p/1`), Pkarr/DNS discovery (`presets::N0`), Atlify-hosted dual-region relay fallback (`relay-us-west.atlify.com`, `relay-eu-central.atlify.com`) and UDP hole punching, deterministic room-code key derivation, serverless Quick Match slot probing/hosting, gossip-based online presence, and length-prefixed JSON wire framing over JNI.
 - **`library/p2p/`**: Android JNI bridge, `OnlineMatchManager`, Crockford room code utilities, connectivity watcher, and silent foreground keep-alive service.
 - **`features/online/`**: MMD E-Ink Online P2P lobby UI (Quick Match with live presence, Create Private Game, Join with Code, player name, Peer ID sharing).
 - **`features/gameplay/`**: `RemoteParticipant` plugging directly into Chess+'s `Participant` / `Game` / `ChessBoard` loop alongside `PlayerParticipant` and `ComputerParticipant`.

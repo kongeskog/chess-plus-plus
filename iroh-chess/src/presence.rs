@@ -87,7 +87,11 @@ pub fn start_presence_mesh(
     let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
 
     rt.spawn(async move {
-        let ep = match Endpoint::builder(presets::N0).bind().await {
+        let ep = match Endpoint::builder(presets::N0)
+            .relay_mode(crate::atlify_relay_mode())
+            .bind()
+            .await
+        {
             Ok(ep) => ep,
             Err(_) => return,
         };
@@ -265,6 +269,7 @@ async fn spawn_presence_seed(
     let slot = rand::thread_rng().gen_range(0..PRESENCE_SEEDS);
     let seed_sk = derive_presence_seed_key(bucket, slot);
     let sep = Endpoint::builder(presets::N0)
+        .relay_mode(crate::atlify_relay_mode())
         .secret_key(seed_sk)
         .bind()
         .await

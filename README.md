@@ -14,7 +14,7 @@ Serverless peer-to-peer online chess for the [Mudita Kompakt](https://mudita.com
 
 ## Download & Install
 
-Grab the latest signed `arm64-v8a` APK from **[GitHub Releases](https://github.com/kongeskog/chess-plus-plus/releases/latest)** ([direct APK v2.0.0](https://github.com/kongeskog/chess-plus-plus/releases/download/v2.0.0/chessplusplus-2.0.0-arm64-v8a.apk)) and sideload it onto your Mudita Kompakt via Mudita Center or `adb install`.
+Grab the latest signed `arm64-v8a` APK from **[GitHub Releases](https://github.com/kongeskog/chess-plus-plus/releases/latest)** ([direct APK v2.0.2](https://github.com/kongeskog/chess-plus-plus/releases/download/v2.0.2/chessplusplus-2.0.2-arm64-v8a.apk)) and sideload it onto your Mudita Kompakt via Mudita Center or `adb install`.
 
 - Installs cleanly **alongside** stock Mudita Chess and Chess+ under its own package ID (`com.kongeskog.chessplusplus`).
 - Requires Android 11+ (`arm64-v8a`). Works over Wi-Fi and cellular (NAT hole punching + automatic Iroh relay fallback).

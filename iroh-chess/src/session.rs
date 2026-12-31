@@ -12,7 +12,7 @@ use iroh::EndpointAddr;
 use iroh::{Endpoint, EndpointId, SecretKey};
 use rand::seq::SliceRandom;
 use rand::Rng;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -156,10 +156,61 @@ impl ActiveSession {
     }
 }
 
+#[derive(Clone, Default)]
+pub struct PeerFilter {
+    ignored: Arc<Mutex<HashSet<String>>>,
+    on_ignored: Arc<Mutex<Option<mpsc::UnboundedSender<String>>>>,
+}
+
+impl PeerFilter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set_ignored(&self, peers: impl IntoIterator<Item = String>) {
+        let mut g = self.ignored.lock().unwrap();
+        g.clear();
+        g.extend(peers.into_iter().map(|p| p.trim().to_ascii_lowercase()));
+    }
+
+    pub fn add_ignored(&self, peer_id: String) {
+        let clean = peer_id.trim().to_ascii_lowercase();
+        if !clean.is_empty() {
+            self.ignored.lock().unwrap().insert(clean);
+        }
+    }
+
+    pub fn remove_ignored(&self, peer_id: &str) {
+        let clean = peer_id.trim().to_ascii_lowercase();
+        self.ignored.lock().unwrap().remove(&clean);
+    }
+
+    pub fn set_on_ignored(&self, tx: mpsc::UnboundedSender<String>) {
+        *self.on_ignored.lock().unwrap() = Some(tx);
+    }
+
+    pub fn is_ignored(&self, peer_id: &str) -> bool {
+        let clean = peer_id.trim().to_ascii_lowercase();
+        self.ignored.lock().unwrap().contains(&clean)
+    }
+
+    pub fn check_and_notify(&self, peer_id: &str) -> bool {
+        let clean = peer_id.trim().to_ascii_lowercase();
+        if !self.ignored.lock().unwrap().contains(&clean) {
+            return false;
+        }
+        if let Some(ref tx) = *self.on_ignored.lock().unwrap() {
+            let _ = tx.send(clean);
+        }
+        true
+    }
+}
+
 pub struct ChessP2pManager {
     secret_key: Mutex<Option<SecretKey>>,
     session: Mutex<Option<ActiveSession>>,
     presence: Mutex<Option<PresenceHandle>>,
+    peer_filter: Mutex<PeerFilter>,
     pub events: EventBus,
 }
 
@@ -169,8 +220,13 @@ impl ChessP2pManager {
             secret_key: Mutex::new(None),
             session: Mutex::new(None),
             presence: Mutex::new(None),
+            peer_filter: Mutex::new(PeerFilter::new()),
             events: EventBus::new(),
         }
+    }
+
+    pub fn set_peer_filter(&self, filter: PeerFilter) {
+        *self.peer_filter.lock().unwrap() = filter;
     }
 
     pub fn start_presence(&self, rt: &tokio::runtime::Handle, status: &str) -> Result<()> {
@@ -493,6 +549,7 @@ impl ChessP2pManager {
         let persistent_sk = self.persistent_key()?;
         let my_id = persistent_sk.public().to_string();
         let my_name = sanitize_name(&player_name);
+        let peer_filter = self.peer_filter.lock().unwrap().clone();
 
         let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
         let outbound = Arc::new(Mutex::new(None));
@@ -558,6 +615,7 @@ impl ChessP2pManager {
                 clock_minutes,
                 clock_increment_sec,
                 Duration::from_millis(4500),
+                &peer_filter,
             );
             let matched_opt = tokio::select! {
                 _ = &mut cancel_rx => {
@@ -602,7 +660,7 @@ impl ChessP2pManager {
                     incoming = host_ep.accept() => {
                         let Some(incoming) = incoming else { continue; };
                         let Ok(conn) = incoming.await else { continue; };
-                        match host_handshake(
+                        match host_handshake_with_filter(
                             conn,
                             &my_id,
                             &my_name,
@@ -610,6 +668,7 @@ impl ChessP2pManager {
                             clock_on,
                             clock_minutes,
                             clock_increment_sec,
+                            Some(&peer_filter),
                         ).await {
                             Ok(m) => break m,
                             Err(_) => continue,
@@ -641,6 +700,7 @@ impl ChessP2pManager {
                             clock_minutes,
                             clock_increment_sec,
                             Duration::from_millis(3500),
+                            &peer_filter,
                         ).await {
                             break m;
                         }
@@ -680,6 +740,7 @@ async fn probe_slots(
     clock_minutes: u32,
     clock_increment_sec: u32,
     per_round_timeout: Duration,
+    peer_filter: &PeerFilter,
 ) -> Option<MatchedSession> {
     let (win_tx, mut win_rx) = mpsc::channel::<MatchedSession>(1);
     let mut handles = Vec::with_capacity(targets.len());
@@ -689,14 +750,22 @@ async fn probe_slots(
         let my_id = my_id.to_string();
         let my_name = my_name.to_string();
         let win_tx = win_tx.clone();
+        let filter = peer_filter.clone();
         handles.push(tokio::spawn(async move {
             let Ok(Ok(conn)) = tokio::time::timeout(per_round_timeout, ep.connect(target, ALPN)).await
             else {
                 return;
             };
-            if let Ok(HandshakeOutcome::Matched(m)) =
-                join_handshake(conn, &my_id, &my_name, clock_on, clock_minutes, clock_increment_sec)
-                    .await
+            if let Ok(HandshakeOutcome::Matched(m)) = join_handshake_with_filter(
+                conn,
+                &my_id,
+                &my_name,
+                clock_on,
+                clock_minutes,
+                clock_increment_sec,
+                Some(&filter),
+            )
+            .await
             {
                 let _ = win_tx.try_send(m);
             }
@@ -742,6 +811,30 @@ pub async fn host_handshake(
     clock_minutes: u32,
     clock_increment_sec: u32,
 ) -> Result<MatchedSession> {
+    host_handshake_with_filter(
+        conn,
+        my_id,
+        my_name,
+        color_pref,
+        clock_on,
+        clock_minutes,
+        clock_increment_sec,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn host_handshake_with_filter(
+    conn: Connection,
+    my_id: &str,
+    my_name: &str,
+    color_pref: &str,
+    clock_on: bool,
+    clock_minutes: u32,
+    clock_increment_sec: u32,
+    peer_filter: Option<&PeerFilter>,
+) -> Result<MatchedSession> {
     let (mut send, mut recv) = tokio::time::timeout(Duration::from_secs(8), conn.accept_bi())
         .await
         .context("accept_bi timeout")?
@@ -764,7 +857,15 @@ pub async fn host_handshake(
             }
             if peer_id == my_id {
                 let _ = write_frame(&mut send, &WireMessage::SlotBusy).await;
+                let _ = send.finish();
+                let _ = tokio::time::timeout(Duration::from_millis(150), send.stopped()).await;
                 return Err(anyhow!("ignoring self connection"));
+            }
+            if peer_filter.is_some_and(|f| f.check_and_notify(&peer_id)) {
+                let _ = write_frame(&mut send, &WireMessage::SlotBusy).await;
+                let _ = send.finish();
+                let _ = tokio::time::timeout(Duration::from_millis(150), send.stopped()).await;
+                return Err(anyhow!("ignoring filtered peer {peer_id}"));
             }
             (peer_id, sanitize_name(&name))
         }
@@ -818,6 +919,27 @@ pub async fn join_handshake(
     clock_minutes: u32,
     clock_increment_sec: u32,
 ) -> Result<HandshakeOutcome> {
+    join_handshake_with_filter(
+        conn,
+        my_id,
+        my_name,
+        clock_on,
+        clock_minutes,
+        clock_increment_sec,
+        None,
+    )
+    .await
+}
+
+pub async fn join_handshake_with_filter(
+    conn: Connection,
+    my_id: &str,
+    my_name: &str,
+    clock_on: bool,
+    clock_minutes: u32,
+    clock_increment_sec: u32,
+    peer_filter: Option<&PeerFilter>,
+) -> Result<HandshakeOutcome> {
     let (mut send, mut recv) = tokio::time::timeout(Duration::from_secs(8), conn.open_bi())
         .await
         .context("open_bi timeout")?
@@ -853,7 +975,7 @@ pub async fn join_handshake(
             if protocol != PROTOCOL_VERSION {
                 return Err(anyhow!("unsupported protocol version {protocol}"));
             }
-            if peer_id == my_id {
+            if peer_id == my_id || peer_filter.is_some_and(|f| f.check_and_notify(&peer_id)) {
                 return Ok(HandshakeOutcome::SlotBusy);
             }
             let ack = WireMessage::HelloAck {

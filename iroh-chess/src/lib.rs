@@ -524,4 +524,59 @@ mod tests {
             iroh::RelayMode::Default
         ));
     }
+
+    #[tokio::test]
+    async fn peer_filter_rejects_ignored_peer_on_host_and_notifies() {
+        let host_ep = Endpoint::builder(presets::Minimal)
+            .alpns(vec![ALPN.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+        let join_ep = Endpoint::builder(presets::Minimal)
+            .alpns(vec![ALPN.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+
+        let host_addr = host_ep.addr();
+        let host_id = host_ep.id().to_string();
+        let join_id = join_ep.id().to_string();
+
+        let filter = crate::session::PeerFilter::new();
+        filter.add_ignored(join_id.clone());
+        let (hit_tx, mut hit_rx) = tokio::sync::mpsc::unbounded_channel();
+        filter.set_on_ignored(hit_tx);
+
+        let host_ep_bg = host_ep.clone();
+        let filter_bg = filter.clone();
+        let host_task = tokio::spawn(async move {
+            let inc = host_ep_bg.accept().await.unwrap();
+            let conn = inc.await.unwrap();
+            crate::session::host_handshake_with_filter(
+                conn,
+                &host_id,
+                "Pawn 0.94M",
+                "random",
+                true,
+                3,
+                0,
+                Some(&filter_bg),
+            )
+            .await
+        });
+
+        let join_res = connect_direct_for_test(&join_ep, host_addr, &join_id, "KongeSkog")
+            .await
+            .unwrap();
+        assert!(matches!(join_res, HandshakeOutcome::SlotBusy));
+        assert!(host_task.await.unwrap().is_err());
+        let notified = tokio::time::timeout(Duration::from_secs(2), hit_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(notified, join_id.to_ascii_lowercase());
+
+        host_ep.close().await;
+        join_ep.close().await;
+    }
 }

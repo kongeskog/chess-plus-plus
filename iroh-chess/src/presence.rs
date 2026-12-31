@@ -29,6 +29,31 @@ struct PresenceBeat {
     status: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeerPresenceUpdate {
+    pub peer_id: String,
+    /// `"lobby"`, `"searching"`, `"playing"`, or `"offline"`
+    pub status: String,
+}
+
+pub struct PresenceObserverHandle {
+    cancel_tx: Option<oneshot::Sender<()>>,
+}
+
+impl PresenceObserverHandle {
+    pub fn stop(&mut self) {
+        if let Some(cancel) = self.cancel_tx.take() {
+            let _ = cancel.send(());
+        }
+    }
+}
+
+impl Drop for PresenceObserverHandle {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
 pub fn presence_topic_id() -> TopicId {
     let mut hasher = Sha256::new();
     hasher.update(b"chesspp-presence-topic-v1");
@@ -257,6 +282,139 @@ pub fn start_presence_mesh(
 
     PresenceHandle {
         status_tx,
+        cancel_tx: Some(cancel_tx),
+    }
+}
+
+/// Joins the global Chess++ presence gossip mesh as a silent observer.
+/// Never broadcasts a `PresenceBeat` of its own (so it never inflates player counts),
+/// while emitting every observed peer's `(peer_id, status)` updates on `updates_tx`.
+pub fn start_presence_observer(
+    rt: &tokio::runtime::Handle,
+    updates_tx: mpsc::UnboundedSender<PeerPresenceUpdate>,
+) -> PresenceObserverHandle {
+    let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
+
+    rt.spawn(async move {
+        let ep = match Endpoint::builder(presets::N0)
+            .relay_mode(crate::atlify_relay_mode())
+            .bind()
+            .await
+        {
+            Ok(ep) => ep,
+            Err(_) => return,
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(10), ep.online()).await;
+
+        let gossip = Gossip::builder().spawn(ep.clone());
+        let router = Router::builder(ep.clone())
+            .accept(iroh_gossip::ALPN, gossip.clone())
+            .spawn();
+
+        let topic_id = presence_topic_id();
+        let now = unix_secs();
+        let bucket = presence_seed_bucket(now);
+        let mut seeds: Vec<EndpointId> = (0..PRESENCE_SEEDS)
+            .map(|s| derive_presence_seed_id(bucket, s))
+            .collect();
+        if now % PRESENCE_WINDOW_SECS < 90 && bucket > 0 {
+            for s in 0..PRESENCE_SEEDS {
+                seeds.push(derive_presence_seed_id(bucket - 1, s));
+            }
+        }
+        seeds.shuffle(&mut rand::thread_rng());
+
+        let Ok(topic) = gossip.subscribe(topic_id, seeds).await else {
+            let _ = router.shutdown().await;
+            return;
+        };
+        let (sender, mut receiver) = topic.split();
+
+        let mut seed_router: Option<Router> = None;
+        let mut seed_bucket: Option<u64> = None;
+        let mut neighbor_count: usize = 0;
+        let seed_promote = tokio::time::sleep(Duration::from_millis(4500));
+        tokio::pin!(seed_promote);
+        let mut seed_promoted = false;
+
+        let mut hb = tokio::time::interval(HEARTBEAT_INTERVAL);
+        hb.tick().await;
+
+        loop {
+            tokio::select! {
+                _ = &mut cancel_rx => {
+                    break;
+                }
+                _ = &mut seed_promote, if !seed_promoted => {
+                    seed_promoted = true;
+                    if neighbor_count == 0 {
+                        let cur_bucket = presence_seed_bucket(unix_secs());
+                        if let Some(sr) = spawn_presence_seed(cur_bucket, topic_id, ep.id()).await {
+                            seed_router = Some(sr);
+                            seed_bucket = Some(cur_bucket);
+                        }
+                    }
+                }
+                _ = hb.tick() => {
+                    let cur_bucket = presence_seed_bucket(unix_secs());
+                    let all_seeds: Vec<EndpointId> = (0..PRESENCE_SEEDS)
+                        .map(|s| derive_presence_seed_id(cur_bucket, s))
+                        .collect();
+
+                    if seed_router.is_some() && seed_bucket != Some(cur_bucket) {
+                        if let Some(old) = seed_router.take() {
+                            let _ = old.shutdown().await;
+                        }
+                        if let Some(sr) = spawn_presence_seed(cur_bucket, topic_id, ep.id()).await {
+                            seed_router = Some(sr);
+                            seed_bucket = Some(cur_bucket);
+                        }
+                        let _ = sender.join_peers(all_seeds).await;
+                    } else if seed_promoted && seed_router.is_none() && neighbor_count == 0 {
+                        if let Some(sr) = spawn_presence_seed(cur_bucket, topic_id, ep.id()).await {
+                            seed_router = Some(sr);
+                            seed_bucket = Some(cur_bucket);
+                        }
+                        let _ = sender.join_peers(all_seeds).await;
+                    } else if neighbor_count == 0 {
+                        let _ = sender.join_peers(all_seeds).await;
+                    }
+                }
+                ev = receiver.next() => {
+                    match ev {
+                        Some(Ok(Event::NeighborUp(_))) => {
+                            neighbor_count += 1;
+                        }
+                        Some(Ok(Event::NeighborDown(_))) => {
+                            neighbor_count = neighbor_count.saturating_sub(1);
+                        }
+                        Some(Ok(Event::Received(msg))) => {
+                            if let Ok(beat) = serde_json::from_slice::<PresenceBeat>(&msg.content) {
+                                if updates_tx
+                                    .send(PeerPresenceUpdate {
+                                        peer_id: beat.peer_id,
+                                        status: beat.status,
+                                    })
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                        Some(Ok(Event::Lagged)) | Some(Ok(_)) => {}
+                        Some(Err(_)) | None => break,
+                    }
+                }
+            }
+        }
+
+        if let Some(sr) = seed_router {
+            let _ = sr.shutdown().await;
+        }
+        let _ = router.shutdown().await;
+    });
+
+    PresenceObserverHandle {
         cancel_tx: Some(cancel_tx),
     }
 }
